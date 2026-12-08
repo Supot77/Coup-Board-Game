@@ -1,6 +1,7 @@
 import type { Player, RoomData } from '../types';
 import PlayingCard from './PlayingCard';
 import PlayerAvatar from './PlayerAvatar';
+import GameIcon from './GameIcon';
 
 export default function OpponentList({ players, userToken, roomData }: {
   players: Player[]; userToken: string; roomData: RoomData;
@@ -38,7 +39,7 @@ export default function OpponentList({ players, userToken, roomData }: {
                 faceDown={!card.isDead} revealed={card.isDead}
                 className={`opponent-card ${card.isDead ? 'revealed-card' : 'opponent-card-alive'}`} />)}
             </div>
-            <span className="player-coins" aria-label={`${player.coins} เหรียญ`}>🪙 {player.coins}</span>
+            <span className="player-coins" aria-label={`${player.coins} เหรียญ`}><GameIcon kind="coin" className="game-icon-coin" /> {player.coins}</span>
           </div>
         </article>;
       })}

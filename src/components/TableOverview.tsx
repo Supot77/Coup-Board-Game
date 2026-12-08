@@ -24,7 +24,7 @@ export default function TableOverview({ players, room, viewerUid }: { players: P
       return <li key={player.id} data-current={active} data-target={target} data-eliminated={!!player.isDead} data-player-id={player.id}>
         <span className="overview-avatar" aria-hidden="true"><PlayerAvatar avatarId={player.avatarId} isReady={false} seatDirection="top" /></span>
         <div className="overview-player"><b title={player.name}>{player.name}{player.id === viewerUid ? ' · คุณ' : ''}</b>
-          <span>🪙 {player.coins} <span aria-hidden="true">·</span> อิทธิพล {player.influenceCount ?? (player.isDead ? 0 : 2)}/2</span>
+          <span><GameIcon kind="coin" className="game-icon-coin" /> {player.coins} <span aria-hidden="true">·</span> อิทธิพล {player.influenceCount ?? (player.isDead ? 0 : 2)}/2</span>
           <small>{player.isDead ? 'ตกรอบ' : <>{target ? 'เป้าหมาย · ' : ''}{needsResponse ? room.passVotes?.includes(player.id) ? 'ตอบแล้ว' : 'รอตอบ' : active ? 'กำลังเล่น' : 'รอถึงตา'}</>}</small>
         </div>
       </li>;

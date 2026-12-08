@@ -3,6 +3,7 @@ import Modal from './Modal';
 import Tutorial from './Tutorial';
 import PlayingCard from './PlayingCard';
 import { actionHelp, roleHelp } from '../core/gameHelp';
+import '../styles/rules.css';
 
 export default function RulesModal({ onClose }: { onClose: () => void }) {
   const [tutorial, setTutorial] = useState(false);

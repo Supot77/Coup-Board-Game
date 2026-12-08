@@ -114,10 +114,13 @@ export default function CouncilTable({ players, viewerUid, ownerUid, isProcessin
       </div>
 
       <div className="council-roster-mobile" aria-label="รายชื่อผู้เล่นและความพร้อม">
-        <h3>ผู้เล่น <span>{players.length}/6</span> · พร้อม {readyCount}/{players.length}</h3>
+        <div className="roster-mobile-header">
+          <h3>ผู้เล่น</h3>
+          <span>{players.length}/6 · พร้อม {readyCount}/{players.length}</span>
+        </div>
         <ol>{seatLayout.map((seat, index) => {
           const player = sortedPlayers[index];
-          if (!player) return <li key={seat.direction} className="roster-mobile-empty"><span>ที่นั่งว่าง</span><span>—</span></li>;
+          if (!player) return <li key={seat.direction} className="roster-mobile-empty"><span>ที่นั่งว่าง</span><span>ว่าง</span></li>;
           return <li key={player.id}>
             <span className="roster-mobile-name">{player.name}{player.id === viewerUid && <small>คุณ</small>}{player.id === ownerUid && <small>เจ้าของห้อง</small>}</span>
             <span className={`seat-readiness ${player.isReady === true ? 'ready' : 'not-ready'}`}>

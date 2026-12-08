@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { tutorialScenarios, type PracticeChoice, type PracticePlayer, type PracticeStep, type TutorialRole, type TutorialScenario } from '../core/tutorialScenarios';
 import RoleBadge from './RoleBadge';
+import GameIcon from './GameIcon';
 import { roleHelp } from '../core/gameHelp';
 
 const images: Record<string, string> = { Duke: '/img/DUKE.png', Assassin: '/img/ASSASSIN.png', Captain: '/img/CAPTAIN.png', Ambassador: '/img/AMBASSADOR.png', Contessa: '/img/CONTESSA.png' };
@@ -108,7 +109,7 @@ function Simulation({ scenario }: { scenario: TutorialScenario }) {
     <p className="muted-copy">ตัวอย่างมีผู้เล่น 2 คน ไพ่ของเมย์จะเห็นเฉพาะใบที่พิสูจน์หรือเปิดเผย การกดในบทเรียนไม่ส่งคำสั่งเข้าเกมจริง</p>
     <div className="simulation-board">
       {players.map((player, actor) => <article key={actor} className="simulation-player" data-player={actor}>
-        <h5>{player.name}<span>🪙 <output className="simulation-coins">{player.coins}</output></span></h5>
+        <h5>{player.name}<span><GameIcon kind="coin" className="game-icon-coin" /> <output className="simulation-coins">{player.coins}</output></span></h5>
         <p className="simulation-influence">เหลือ {player.cards.filter(card => !card.isDead).length} อิทธิพล</p>
         <div className="simulation-cards">{player.cards.map((card, index) => {
           const proving = proof?.actor === actor && card.character === proof.role && !card.isDead && player.cards.findIndex(candidate => !candidate.isDead && candidate.character === proof.role) === index;
@@ -151,7 +152,7 @@ function Simulation({ scenario }: { scenario: TutorialScenario }) {
       <p>เปรียบเทียบเงินและไพ่บนกระดาน แล้วดูเหตุการณ์ด้านล่างเพื่อทบทวนสาเหตุ</p>
     </div>}
     {started && <section className="simulation-history" aria-label="ประวัติสถานการณ์จำลอง"><h5>เกิดอะไรขึ้นบ้าง</h5><ol>{log.map((message, index) => <li key={index}>{message}</li>)}</ol></section>}
-    {started && <button className="utility-button" data-replay onClick={() => { setPlayers(clone(scenario.players)); setStarted(false); setFinished(false); setPending(false); setCursor(-1); setLog([]); setSelected([]); }}>เริ่มใหม่เพื่อลองตัวเลือกอื่น</button>}
+    {started && <button className="utility-button simulation-replay" data-replay onClick={() => { setPlayers(clone(scenario.players)); setStarted(false); setFinished(false); setPending(false); setCursor(-1); setLog([]); setSelected([]); }}>เริ่มใหม่เพื่อลองตัวเลือกอื่น</button>}
   </div>;
 }
 

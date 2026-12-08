@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PublicGameEvent } from '../core/gameEvents';
 import { playGameSound, unlockGameAudio } from '../core/gameAudio';
 import PlayingCard from './PlayingCard';
+import GameIcon from './GameIcon';
 
 export default function GameFeedback({ events, roundId, live, myTurn }: { events: PublicGameEvent[]; roundId?: string; live: boolean; myTurn: boolean }) {
   const [sound, setSound] = useState(() => localStorage.getItem('coup_sound_enabled') === 'true');
@@ -63,7 +64,7 @@ export default function GameFeedback({ events, roundId, live, myTurn }: { events
     </details>
     {feedback && <aside key={feedback.id ?? feedback.sequence} className="game-feedback" role="status" aria-live="polite">
       {feedback.kind === 'challenge' && <strong>{feedback.challengeSucceeded ? 'จับโกหกสำเร็จ' : 'อีกฝ่ายพิสูจน์บทบาทได้'}</strong>}
-      {loser && gainer && <div className="feedback-transfer"><span>{loser.playerName}</span><i aria-hidden="true">🪙 →</i><span>{gainer.playerName}</span></div>}
+      {loser && gainer && <div className="feedback-transfer"><span>{loser.playerName}</span><span className="feedback-transfer-icon" aria-hidden="true"><GameIcon kind="coin" className="game-icon-coin" /><GameIcon kind="arrowRight" /></span><span>{gainer.playerName}</span></div>}
       {feedback.coinChanges.map(change => <p className="feedback-coin" key={change.playerId}><span>{change.playerName}</span><b>{change.after > change.before ? '+' : ''}{change.after - change.before} เหรียญ</b></p>)}
       {feedback.influenceChanges.map(change => <div className="feedback-influence" key={change.playerId}><span>{change.playerName} เสียอิทธิพล {change.before - change.after} ใบ</span>
         {change.revealed.map((role, index) => <PlayingCard key={index} role={role} revealed className="feedback-reveal-card" />)}</div>)}

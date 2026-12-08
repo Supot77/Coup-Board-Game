@@ -13,7 +13,7 @@ import ActionLog from './ActionLog.jsx';
 import PlayerActionPanel from './PlayerActionPanel.jsx';
 import GameIcon from './GameIcon';
 import { isRoomAccessLost, ROOM_UNAVAILABLE_MESSAGE } from '../core/roomAccess';
-import { getResponseSecondsLeft, timestampMillis } from '../core/responseTiming';
+import { getResponseSecondsLeft, getResponseTimeoutSeconds, timestampMillis } from '../core/responseTiming';
 import type { PublicGameEvent } from '../core/gameEvents';
 import TableOverview from './TableOverview';
 import GameFeedback from './GameFeedback';
@@ -289,9 +289,9 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
       </aside>}
 
       <header className="game-header">
-        <div className="game-brand"><h1>COUP</h1><span>THE SECRET COUNCIL</span></div>
+        <div className="game-brand"><h1>COUP</h1><span>The Secret Council</span></div>
         <div className="game-header-info">
-          <div className="game-room-label"><span>ห้อง</span><strong>{roomCode}</strong></div>
+          <div className="game-room-label"><span>ห้อง</span><strong className="game-room-code">{roomCode}</strong></div>
           <div className="game-header-stats">
             {roomData.gameStartedAt && (gameState !== 'game_over' || roomData.gameEndedAt) && <span className="game-stat" aria-label={`เวลาเล่น ${formatGameTime(gameTime)}`}><GameIcon kind="clock" /><span className="game-stat-label">เวลาเล่น</span><strong>{formatGameTime(gameTime)}</strong></span>}
             <span className="game-stat" aria-label={`ไพ่กองกลาง ${roomData.deckCount ?? 0} ใบ`}><GameIcon kind="cards" /><span className="game-stat-label">กองกลาง</span><strong>{roomData.deckCount ?? 0}</strong></span>
@@ -329,7 +329,7 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
         <div className={`game-column game-column-main ${['board', 'actions'].includes(activeMobileTab) ? 'mobile-visible' : ''}`}>
           <PlayerActionPanel
             gameState={gameState} isMyTurn={isMyTurn} myPlayer={myPlayer} players={players} roomData={roomForUi} userToken={user.token}
-            timeLeft={responding ? timeLeft : null} selectedTargetId={selectedTargetId} confirmTargetAction={confirmTargetAction} targetAction={targetAction} isProcessing={isProcessing}
+            timeLeft={responding ? timeLeft : null} responseTimeoutSeconds={getResponseTimeoutSeconds(roomData.responseTimeoutSeconds)} selectedTargetId={selectedTargetId} confirmTargetAction={confirmTargetAction} targetAction={targetAction} isProcessing={isProcessing}
             selectedAmbassadorCards={selectedAmbassadorCards} performAction={performAction} handleActionClick={handleActionClick}
             handleTargetSelect={handleTargetSelect} setTargetAction={setTargetAction}
             handleVotePass={handleVotePass} handleChallenge={handleChallenge} handleBlock={handleBlock} submitDiscard={submitDiscard}

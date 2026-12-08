@@ -1,0 +1,480 @@
+/* Shared base reset, typography, accessible controls, modal dialog, and reusable card frame. */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scrollbar-color: var(--sc-rule) transparent;
+  caret-color: var(--sc-vermilion);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--sc-paper);
+  color: var(--sc-ink);
+  font-family: var(--sc-body);
+}
+
+::selection {
+  background: var(--sc-selection-bg);
+  color: var(--sc-ink);
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+button {
+  min-height: 44px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  background: var(--sc-disabled-bg);
+  border-color: var(--sc-disabled-border);
+  color: var(--sc-disabled-ink);
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sc-teal);
+  outline-offset: 2px;
+}
+
+.overflow-y-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--sc-rule);
+  border-radius: var(--radius-xs);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--sc-rule-hover);
+}
+
+/* Shared button recipes */
+.button-primary,
+.button-secondary {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-primary {
+  background: var(--sc-teal-fill);
+  color: var(--sc-on-accent);
+  border-color: var(--sc-teal-fill);
+}
+
+.button-primary:disabled {
+  background: var(--sc-disabled-bg);
+  color: var(--sc-disabled-ink);
+  border-color: var(--sc-disabled-border);
+}
+
+.button-secondary {
+  border-color: var(--sc-rule);
+  background: var(--sc-paper-light);
+  color: var(--sc-ink);
+}
+
+.button-text {
+  min-height: 44px;
+  padding: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--sc-ink-muted);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.utility-button {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--sc-rule);
+  border-radius: var(--radius-sm);
+  background: var(--sc-paper-soft);
+  color: var(--sc-ink);
+  cursor: pointer;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.action-choice {
+  min-height: 44px;
+  padding: var(--space-3);
+  border: 1px solid var(--sc-teal-fill);
+  border-radius: var(--radius-sm);
+  background: var(--sc-paper-soft);
+  color: var(--sc-ink);
+  cursor: pointer;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.action-choice:disabled,
+.utility-button:disabled {
+  background: var(--sc-disabled-bg);
+  border-color: var(--sc-disabled-border);
+  color: var(--sc-disabled-ink);
+}
+
+.danger-choice {
+  background: var(--sc-vermilion-soft);
+  border-color: var(--sc-vermilion-border);
+  color: var(--sc-vermilion-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button-primary:hover:not(:disabled) {
+    background: var(--sc-teal-fill-hover);
+    border-color: var(--sc-teal-fill-hover);
+  }
+  .button-secondary:hover:not(:disabled),
+  .utility-button:hover:not(:disabled),
+  .action-choice:hover:not(:disabled) {
+    background: var(--sc-paper-hover);
+    border-color: var(--sc-rule-hover);
+  }
+  .danger-choice:hover:not(:disabled) {
+    background: var(--sc-vermilion-soft-hover);
+    border-color: var(--sc-vermilion);
+  }
+}
+
+.muted-copy {
+  margin-block: var(--space-3);
+  color: var(--sc-ink-muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+/* Native icons */
+.game-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.game-icon-coin {
+  width: 16px;
+  height: 16px;
+  color: var(--sc-brass-ink);
+}
+
+/* Portaled native dialog */
+.coup-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: var(--space-4);
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sc-ink);
+  overflow: hidden;
+}
+
+.coup-dialog[open] {
+  display: grid;
+  place-items: center;
+}
+
+.coup-dialog::backdrop {
+  background: var(--sc-backdrop);
+  backdrop-filter: blur(4px);
+}
+
+.dialog-surface {
+  width: min(100%, 600px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--sc-paper-light);
+  color: var(--sc-ink);
+  border: 1px solid var(--sc-rule);
+  border-radius: var(--radius-md);
+  box-shadow: var(--sc-shadow-dialog);
+  overflow: hidden;
+}
+
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--sc-rule-soft);
+  flex-shrink: 0;
+}
+
+.dialog-heading h2 {
+  font: 600 22px/1.35 var(--sc-display);
+  color: var(--sc-ink);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dialog-close {
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid var(--sc-rule);
+  border-radius: var(--radius-pill);
+  background: var(--sc-paper-tint);
+  color: var(--sc-ink);
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dialog-close:hover {
+    background: var(--sc-paper-hover);
+  }
+}
+
+.dialog-body {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: var(--space-4);
+  min-height: 0;
+  color: var(--sc-ink);
+  overflow-wrap: anywhere;
+}
+
+.notice-reopen {
+  position: fixed;
+  bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  right: var(--space-4);
+  z-index: 200;
+  max-width: calc(100% - 32px);
+  color: var(--sc-ink);
+  border-color: var(--sc-rule);
+  background: var(--sc-paper-light);
+  box-shadow: var(--sc-shadow);
+}
+
+/* Reusable Secret Council card frame */
+.playing-card {
+  --card-accent: var(--sc-teal);
+  position: relative;
+  display: block;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 7 / 10;
+  border: 1px solid var(--sc-rule);
+  border-radius: var(--radius-sm);
+  background: var(--sc-paper-light);
+  color: var(--sc-ink);
+  box-shadow: var(--sc-shadow-card);
+}
+
+.playing-card::after {
+  position: absolute;
+  z-index: 2;
+  inset: 4px;
+  border: 1px solid var(--sc-card-inner-ring);
+  border-radius: var(--radius-xs);
+  content: '';
+  pointer-events: none;
+}
+
+.playing-card-front {
+  border-top: 4px solid var(--card-accent);
+}
+
+.playing-card-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 23%;
+}
+
+.playing-card-accent {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 100%;
+  background: var(--card-accent);
+  opacity: .9;
+}
+
+.playing-card-label {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-5) var(--space-2) var(--space-2);
+  background: var(--sc-card-label-grad);
+  color: var(--sc-paper-light);
+  text-align: center;
+}
+
+.playing-card-role {
+  font: 600 clamp(12px, 1.2vw, 17px)/1.3 var(--sc-display);
+  letter-spacing: .02em;
+  overflow-wrap: anywhere;
+}
+
+.playing-card-state {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--sc-paper-light);
+}
+
+.playing-card-revealed .playing-card-portrait {
+  filter: grayscale(.78);
+  opacity: .78;
+}
+
+.playing-card-revealed .playing-card-label {
+  background: var(--sc-card-label-dead-grad);
+}
+
+.playing-card-back {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--sc-ink-soft);
+  background: var(--sc-ink);
+  color: var(--sc-paper);
+}
+
+.playing-card-back::after {
+  border-color: var(--sc-card-back-ring);
+}
+
+.playing-card-emblem {
+  width: 82%;
+  height: 90%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  opacity: .86;
+}
+
+.playing-card-emblem rect:first-child { stroke: var(--sc-paper); }
+.playing-card-emblem rect:nth-child(2) { stroke: var(--sc-vermilion); }
+.playing-card-emblem circle { stroke: var(--sc-paper); }
+.playing-card-emblem path { stroke: var(--sc-brass); stroke-width: 1; }
+
+.playing-card-selected {
+  outline: 3px solid var(--sc-teal);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 2px var(--sc-paper-light), 0 0 0 5px var(--sc-teal), var(--sc-shadow);
+}
+
+.exchange-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  max-width: 340px;
+  margin: var(--space-4) auto;
+}
+
+.exchange-card {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  overflow: visible;
+  aspect-ratio: 7 / 10;
+  cursor: pointer;
+  background: transparent;
+  color: var(--sc-ink);
+  min-height: 0;
+}
+
+.exchange-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.exchange-card.card-selected .playing-card {
+  box-shadow: 0 0 0 3px var(--sc-teal), var(--sc-shadow);
+}
+
+.exchange-selection-check {
+  position: absolute;
+  z-index: 3;
+  inset: var(--space-2) var(--space-2) auto auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--sc-teal-fill);
+  color: var(--sc-on-accent);
+  font-weight: 700;
+  box-shadow: var(--sc-shadow-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

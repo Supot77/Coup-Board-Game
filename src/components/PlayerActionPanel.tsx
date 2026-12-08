@@ -10,14 +10,14 @@ import { actionHelp as actions, getActionLabel, getLivingRoles } from '../core/g
 
 function Hand({ cards, small = false }: { cards: any[]; small?: boolean }) {
   return <div className={`influence-cards ${small ? 'small-hand' : ''}`}>
-    {cards?.map((card, index) => <PlayingCard key={index} role={card.character} revealed={card.isDead}
+    {cards?.map((card, index) => <PlayingCard key={index} role={card.character} revealed={card.isDead} priority={!small}
       className={`influence-card ${card.isDead ? 'influence-dead' : ''}`} />)}
   </div>;
 }
 
 export default function PlayerActionPanel(props: any) {
   const {
-    gameState, isMyTurn, myPlayer, players, roomData, userToken, timeLeft, selectedTargetId, confirmTargetAction,
+    gameState, isMyTurn, myPlayer, players, roomData, userToken, timeLeft, responseTimeoutSeconds, selectedTargetId, confirmTargetAction,
     targetAction, isProcessing, selectedAmbassadorCards, performAction, handleActionClick,
     handleTargetSelect, setTargetAction, handleVotePass, handleChallenge,
     handleBlock, submitDiscard, handleToggleExchangeCard, confirmExchange, showActionsOnly,
@@ -72,7 +72,7 @@ export default function PlayerActionPanel(props: any) {
   const claimedRole = gameState === 'waiting_for_block_responses' ? pending?.blockCharacter : actions.find(action => action.name === pending?.actionName)?.role;
   const responseContent = <ResponseDecision key={roomData.responseWindowId ?? [gameState, pending?.actionName, pending?.sourceId, pending?.blockerId].join(':')}
     gameState={gameState} pending={pending} players={players} myPlayer={myPlayer} userToken={userToken}
-    timeLeft={timeLeft} waitingForMe={waitingForMe} isProcessing={isProcessing} ownedRoles={ownedRoles}
+    timeLeft={timeLeft} responseTimeoutSeconds={responseTimeoutSeconds} waitingForMe={waitingForMe} isProcessing={isProcessing} ownedRoles={ownedRoles}
     blockRoles={blockRoles} challengeAllowed={challengeAllowed} claimedRole={claimedRole}
     animateCharacter={animateCharacter} inline={!popupOpen} handleVotePass={handleVotePass}
     handleChallenge={handleChallenge} handleBlock={handleBlock} />;
@@ -91,7 +91,7 @@ export default function PlayerActionPanel(props: any) {
 
   return <div className={`player-action-panel ${showActionsOnly ? 'actions-only' : ''} ${compact ? 'compact-actions' : ''}`} data-status={statusKind}>
     <section className="game-panel influence-panel" aria-label="ไพ่ของฉัน">
-      <h2 className="panel-heading">ไพ่ของคุณ <span className="hand-coin-count">🪙 {myPlayer?.coins} เหรียญ</span></h2>
+      <h2 className="panel-heading">ไพ่ของคุณ <span className="hand-coin-count"><GameIcon kind="coin" className="game-icon-coin" /> {myPlayer?.coins} เหรียญ</span></h2>
       <p className="turn-status" aria-live="polite"><span className="turn-status-dot" aria-hidden="true" />{status}</p>
       {!responding && timeLeft !== null && !isDead && <p className="decision-clock">เวลาตัดสินใจ {timeLeft} วินาที</p>}
       <Hand cards={myPlayer?.cards} />
@@ -131,20 +131,27 @@ export default function PlayerActionPanel(props: any) {
         <h3>{selectedTarget ? 'ยืนยันเป้าหมาย' : `เลือกเป้าหมาย · ${getActionLabel(targetAction)}`}</h3>
         {selectedTarget ? <>
           <div className="target-confirmation"><span className="target-avatar"><PlayerAvatar avatarId={selectedTarget.avatarId} isReady={false} seatDirection="top" /></span>
-            <div><strong>{selectedTarget.name}</strong><span>🪙 {selectedTarget.coins} · อิทธิพล {selectedTarget.influenceCount ?? 2}/2</span></div>
+            <div><strong>{selectedTarget.name}</strong><span className="target-stats"><GameIcon kind="coin" className="game-icon-coin" /> {selectedTarget.coins} · อิทธิพล {selectedTarget.influenceCount ?? 2}/2</span></div>
           </div>
-          <p>{targetAction === 'Coup' ? 'จ่าย 7 เหรียญ เป้าหมายต้องเปิดเผยอิทธิพล 1 ใบ บล็อกและจับโกหกไม่ได้'
+          <p className="target-rule-summary">{targetAction === 'Coup' ? 'จ่าย 7 เหรียญ เป้าหมายต้องเปิดเผยอิทธิพล 1 ใบ บล็อกและจับโกหกไม่ได้'
             : targetAction === 'Assassinate' ? 'จ่าย 3 เหรียญเพื่ออ้าง Assassin ลอบสังหารเป้าหมาย บล็อกด้วย Contessa หรือจับโกหกได้ และไม่คืนค่าแอคชั่นเมื่อถูกบล็อก'
             : 'อ้าง Captain เพื่อขโมยสูงสุด 2 เหรียญ เป้าหมายบล็อกด้วย Captain หรือ Ambassador ได้'}</p>
-          <div className="response-buttons"><button className="action-choice danger-choice" disabled={!canTakeTurn || isProcessing || myPlayer.coins < targetCost}
-            aria-label={`ยืนยัน ${getActionLabel(targetAction)} ใส่ ${selectedTarget.name}${targetCost ? ` · ${targetCost} เหรียญ` : ''}`}
-            onClick={confirmTargetAction}><strong>ยืนยัน {getActionLabel(targetAction)}</strong><span className="confirm-target-name">ใส่ {selectedTarget.name}</span>{targetCost > 0 && <small>จ่าย {targetCost} เหรียญ</small>}</button>
-            <button className="utility-button" disabled={isProcessing} onClick={() => handleTargetSelect(null)}>เปลี่ยนเป้าหมาย</button></div>
-        </> : <div className="target-grid">{alivePlayers.filter((player: any) => player.id !== userToken).map((player: any) => <button key={player.id}
-          aria-label={player.name} className="action-choice target-player" disabled={!canTakeTurn || isProcessing} onClick={() => handleTargetSelect(player.id)}>
-          <span className="target-avatar"><PlayerAvatar avatarId={player.avatarId} isReady={false} seatDirection="top" /></span><strong>{player.name}</strong>
-          <small>🪙 {player.coins} · อิทธิพล {player.influenceCount ?? 2}/2</small></button>)}</div>}
-        <button className="utility-button" disabled={isProcessing} onClick={() => setTargetAction(null)}>ยกเลิกการเลือก</button>
+          <div className="response-buttons">
+            <button className="action-choice danger-choice target-confirm-button" disabled={!canTakeTurn || isProcessing || myPlayer.coins < targetCost}
+              aria-label={`ยืนยัน ${getActionLabel(targetAction)} ใส่ ${selectedTarget.name}${targetCost ? ` · ${targetCost} เหรียญ` : ''}`}
+              onClick={confirmTargetAction}><strong>ยืนยัน {getActionLabel(targetAction)}</strong><span className="confirm-target-name">ใส่ {selectedTarget.name}</span>{targetCost > 0 && <small>จ่าย {targetCost} เหรียญ</small>}</button>
+            <div className="target-secondary-actions">
+              <button className="utility-button" disabled={isProcessing} onClick={() => handleTargetSelect(null)}>เปลี่ยนเป้าหมาย</button>
+              <button className="utility-button" disabled={isProcessing} onClick={() => setTargetAction(null)}>ยกเลิกการเลือก</button>
+            </div>
+          </div>
+        </> : <>
+          <div className="target-grid">{alivePlayers.filter((player: any) => player.id !== userToken).map((player: any) => <button key={player.id}
+            aria-label={player.name} className="action-choice target-player" disabled={!canTakeTurn || isProcessing} onClick={() => handleTargetSelect(player.id)}>
+            <span className="target-avatar"><PlayerAvatar avatarId={player.avatarId} isReady={false} seatDirection="top" /></span><strong>{player.name}</strong>
+            <small className="target-stats"><GameIcon kind="coin" className="game-icon-coin" /> {player.coins} · อิทธิพล {player.influenceCount ?? 2}/2</small></button>)}</div>
+          <button className="utility-button" disabled={isProcessing} onClick={() => setTargetAction(null)}>ยกเลิกการเลือก</button>
+        </>}
       </div> : discarding ? <div className="action-step discard-step">
         <h3>เลือกไพ่ที่จะเปิดเผย</h3><p>เลือก 1 ใบ แล้วกดยืนยัน ไพ่ที่เปิดเผยจะเสียอิทธิพลและทุกคนมองเห็น</p>
         <div className="discard-options">{myPlayer.cards.map((card: any, index: number) => !card.isDead && <button key={index}
@@ -177,8 +184,8 @@ export default function PlayerActionPanel(props: any) {
                 onClick={() => handleActionClick(action.name)}>
                 <span className="action-symbol"><GameIcon kind={action.name} /></span>
                 <span className="action-role">{action.role}</span>
-              <span className="action-title">{action.role !== 'ทั่วไป' && <RoleBadge role={action.role} owned={ownedRoles.has(action.role)} />}{action.label}</span>
-                <span>{action.description}</span>
+                <span className="action-title">{action.role !== 'ทั่วไป' && <RoleBadge role={action.role} owned={ownedRoles.has(action.role)} />}{action.label}</span>
+                <span className="action-description">{action.description}</span>
                 <span className="action-explanation">{action.response}</span>
                 {action.role !== 'ทั่วไป' && <span className="action-explanation">{ownedRoles.has(action.role) ? `คุณมี ${action.role} รองรับแอคชั่นนี้` : `คุณต้องสวมบทบาท ${action.role} หากถูกจับโกหกจะเสียไพ่ 1 ใบ`}</span>}
                 <small className={disabledReason ? '' : 'action-ready'}>{disabledReason || 'พร้อม'}</small>

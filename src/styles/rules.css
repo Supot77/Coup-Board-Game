@@ -1,0 +1,509 @@
+/* Hallmark · Secret Council rules, tutorial, and interactive role simulation styles. */
+.rules-dialog .dialog-surface {
+  width: min(100%, 860px);
+}
+
+.rules-content {
+  font: 14px/1.85 var(--sc-body);
+  color: var(--sc-ink);
+  min-width: 0;
+}
+
+.rules-content p,
+.tutorial p,
+.role-practice p {
+  color: var(--sc-ink-soft);
+}
+
+.rules-toolbar,
+.tutorial-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.rules-toolbar > button,
+.tutorial-navigation > button {
+  flex: 1 1 160px;
+}
+
+.rules-toolbar [aria-pressed="true"] {
+  border-color: var(--sc-teal);
+  background: var(--sc-teal-soft);
+  color: var(--sc-teal-ink);
+  font-weight: 600;
+}
+
+.rules-timer-note {
+  color: var(--sc-ink-muted);
+  font-size: 12px;
+  margin: var(--space-3) 0 var(--space-5);
+}
+
+.rules-section {
+  margin-block: var(--space-6);
+}
+
+.rules-section h3,
+.tutorial h3 {
+  font-family: var(--sc-display);
+  font-size: clamp(19px, 3.5vw, 24px);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--sc-ink);
+  margin: 0 0 var(--space-3);
+}
+
+.rules-section p {
+  margin-block: var(--space-2);
+}
+
+.rules-action-grid,
+.rules-role-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.rules-action,
+.rules-role {
+  border: 1px solid var(--sc-rule-soft);
+  background: var(--sc-paper-soft);
+  color: var(--sc-ink);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.rules-action h4,
+.rules-role h4 {
+  font: 600 18px/1.4 var(--sc-display);
+  color: var(--sc-ink);
+  margin: 0 0 var(--space-2);
+}
+
+.rules-action small {
+  color: var(--sc-ink-muted);
+  font-size: 12px;
+}
+
+.rules-role {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.rules-role .rules-role-card {
+  width: 100%;
+}
+
+.rules-role-card .playing-card-label {
+  display: none;
+}
+
+.rules-role-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rules-role-description p {
+  margin: var(--space-1) 0;
+}
+
+.rules-definitions {
+  margin: 0;
+}
+
+.rules-definitions > div {
+  border: 1px solid var(--sc-rule-soft);
+  border-radius: var(--radius-xs);
+  background: var(--sc-paper-soft);
+  padding: var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.rules-definitions dt {
+  color: var(--sc-ink);
+  font-weight: 600;
+}
+
+.rules-definitions dd {
+  margin: var(--space-1) 0 0;
+  color: var(--sc-ink-soft);
+}
+
+/* Basics tutorial */
+.tutorial-progress {
+  color: var(--sc-ink-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+.tutorial progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--sc-teal);
+  margin: var(--space-2) 0 var(--space-5);
+  display: block;
+}
+
+.tutorial progress::-webkit-progress-bar {
+  background: var(--sc-paper-tag);
+  border-radius: var(--radius-xs);
+}
+
+.tutorial progress::-webkit-progress-value {
+  background: var(--sc-teal);
+  border-radius: var(--radius-xs);
+}
+
+.tutorial progress::-moz-progress-bar {
+  background: var(--sc-teal);
+  border-radius: var(--radius-xs);
+}
+
+.tutorial-hand {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: var(--space-5) auto;
+  max-width: 300px;
+}
+
+.tutorial-hand figure {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--sc-rule);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+  background: var(--sc-paper-soft);
+}
+
+.tutorial-hand img {
+  width: 100%;
+  aspect-ratio: 7 / 10;
+  object-fit: cover;
+  border-radius: var(--radius-xs);
+  display: block;
+}
+
+.tutorial-hand figcaption {
+  text-align: center;
+  font-family: var(--sc-display);
+  font-weight: 600;
+  color: var(--sc-ink);
+  margin-top: var(--space-2);
+}
+
+.tutorial-choices {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+.tutorial-choices [aria-pressed="true"] {
+  border-color: var(--sc-teal);
+  background: var(--sc-teal-soft);
+  color: var(--sc-teal-ink);
+}
+
+.tutorial-feedback {
+  padding: var(--space-3);
+  border: 1px solid var(--sc-teal-border);
+  background: var(--sc-teal-soft);
+  color: var(--sc-teal-ink);
+  border-radius: var(--radius-sm);
+}
+
+.tutorial-navigation {
+  border-top: 1px solid var(--sc-rule-soft);
+  padding-top: var(--space-4);
+  margin-top: var(--space-6);
+}
+
+/* Role practice simulation */
+.tutorial-library > h3 {
+  font-size: 18px;
+  color: var(--sc-ink);
+  margin-block: 0 var(--space-3);
+}
+
+.tutorial-tracks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+.tutorial-tracks button {
+  min-height: 44px;
+  padding: var(--space-2);
+  font-size: 13px;
+}
+
+.tutorial-tracks button[aria-pressed="true"] {
+  background: var(--sc-teal-soft);
+  color: var(--sc-teal-ink);
+  border-color: var(--sc-teal);
+  font-weight: 600;
+}
+
+.role-practice > label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sc-ink);
+  margin-bottom: var(--space-2);
+}
+
+.role-overview {
+  border: 1px solid var(--sc-rule-soft);
+  border-radius: var(--radius-sm);
+  background: var(--sc-paper-soft);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.role-overview h4 {
+  font: 600 18px/1.4 var(--sc-display);
+  color: var(--sc-ink);
+  margin: 0 0 var(--space-2);
+}
+
+.role-overview p {
+  margin: var(--space-1) 0;
+}
+
+.role-practice select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--sc-rule);
+  border-radius: var(--radius-sm);
+  background: var(--sc-paper-bright);
+  color: var(--sc-ink);
+  font: inherit;
+  text-overflow: ellipsis;
+  margin-bottom: var(--space-5);
+}
+
+.role-simulation h4 {
+  color: var(--sc-ink);
+  font-family: var(--sc-display);
+  font-size: 20px;
+  margin: 0 0 var(--space-3);
+}
+
+.role-simulation h5 {
+  color: var(--sc-ink);
+  font-size: 14px;
+  margin: 0 0 var(--space-2);
+}
+
+.simulation-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-5);
+}
+
+.simulation-player {
+  min-width: 0;
+  background: var(--sc-paper-soft);
+  color: var(--sc-ink);
+  border: 1px solid var(--sc-rule-soft);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+}
+
+.simulation-player h5 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.simulation-player h5 > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--sc-brass-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.simulation-influence,
+.simulation-difference {
+  font-size: 12px;
+  color: var(--sc-ink-muted);
+  margin: var(--space-2) 0;
+}
+
+.simulation-cards {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.simulation-card {
+  position: relative;
+  flex: 0 1 80px;
+  aspect-ratio: 7 / 10;
+  min-width: 0;
+  border: 1px solid var(--sc-rule);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  background: var(--sc-ink);
+  color: var(--sc-paper-light);
+}
+
+.simulation-card > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.simulation-card > span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--space-3) 2px var(--space-1);
+  font: 11px/1.3 var(--sc-body);
+  color: var(--sc-paper-light);
+  text-align: center;
+  background: var(--sc-card-label-grad);
+  overflow-wrap: anywhere;
+}
+
+.simulation-card small {
+  display: block;
+  font: 10px/1.4 var(--sc-body);
+}
+
+.simulation-card .simulation-card-back {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: var(--sc-ink);
+  color: var(--sc-paper);
+  font-size: 28px;
+}
+
+.simulation-card-dead > img {
+  filter: grayscale(.8);
+  opacity: .72;
+}
+
+.simulation-card-dead > span {
+  color: var(--sc-vermilion-soft);
+}
+
+.simulation-current,
+.simulation-result {
+  border: 1px solid var(--sc-rule);
+  background: var(--sc-paper-tint);
+  color: var(--sc-ink);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+.simulation-current > span {
+  color: var(--sc-ink-muted);
+  font-size: 12px;
+}
+
+.simulation-current p {
+  margin: var(--space-2) 0;
+}
+
+.simulation-choices {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+.simulation-choices > button {
+  text-align: left;
+}
+
+.simulation-choices > button > span {
+  display: block;
+  font-size: 12px;
+  color: var(--sc-ink-muted);
+  margin-top: var(--space-1);
+}
+
+.simulation-next {
+  width: 100%;
+  margin-block: var(--space-3);
+}
+
+.simulation-history {
+  margin-block: var(--space-5);
+  font-size: 13px;
+  color: var(--sc-ink);
+}
+
+.simulation-history ol {
+  padding-left: var(--space-6);
+}
+
+.simulation-history li {
+  padding: var(--space-1) 0;
+  line-height: 1.8;
+  color: var(--sc-ink-soft);
+}
+
+.simulation-replay {
+  white-space: nowrap;
+}
+
+@media (min-width: 600px) {
+  .rules-action-grid,
+  .rules-role-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rules-role:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    border-color: var(--sc-lilac-border);
+    background: var(--sc-lilac-soft);
+  }
+  .tutorial-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 700px) {
+  .tutorial-tracks {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .simulation-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .rules-dialog { padding: var(--space-2); }
+  .rules-dialog .dialog-heading,
+  .rules-dialog .dialog-body { padding: var(--space-3); }
+  .rules-action,
+  .rules-role { padding: var(--space-3); }
+}
+
+@media (max-width: 390px) {
+  .rules-role {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+@media (max-width: 380px) {
+  .simulation-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

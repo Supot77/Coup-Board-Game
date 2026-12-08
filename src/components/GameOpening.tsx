@@ -61,11 +61,10 @@ export default function GameOpening({ roles, onFinish }: { roles: string[] | nul
     </div>
     </div>
     <div className="opening-content">
-      <section className="opening-reveal" aria-hidden={phase !== 'cards'}>
-        <p className="opening-eyebrow">THE SECRET COUNCIL</p>
+      <section className="opening-cards-stage" aria-hidden={phase !== 'cards'}>
         <h1 id={titleId}>บทบาทที่คุณได้รับคือ</h1>
-        <p className="opening-private-note">ไพ่ของคุณ · เห็นได้เฉพาะคุณ</p>
-        <div className="opening-cards">{roles?.map((role, index) => <PlayingCard key={index} role={role} className="opening-card" />)}</div>
+        <p className="opening-private-note">สภาลับ · ไพ่ที่เห็นได้เฉพาะคุณ</p>
+        <div className="opening-cards">{roles?.map((role, index) => <PlayingCard key={index} role={role} priority className="opening-card" />)}</div>
       </section>
       <section className="opening-motto" aria-hidden={phase !== 'motto'}>
         <span className="opening-seal" aria-hidden="true">◆</span>

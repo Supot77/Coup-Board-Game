@@ -23,6 +23,7 @@ interface PlayingCardProps {
   faceDown?: boolean;
   revealed?: boolean;
   selected?: boolean;
+  priority?: boolean;
   className?: string;
 }
 
@@ -31,6 +32,7 @@ export default function PlayingCard({
   faceDown = false,
   revealed = false,
   selected = false,
+  priority = false,
   className = '',
 }: PlayingCardProps) {
   const wasRevealed = useRef(revealed);
@@ -70,7 +72,7 @@ export default function PlayingCard({
   const style = { '--card-accent': roleAccents[validRole] } as CSSProperties;
   return (
     <div className={stateClass} role="img" style={style} aria-label={`${validRole}${revealed ? ' เปิดเผยแล้ว' : ''}`}>
-      <img className="playing-card-portrait" src={roleArtwork[validRole]} alt="" loading="lazy" />
+      <img className="playing-card-portrait" src={roleArtwork[validRole]} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} />
       <span className="playing-card-accent" aria-hidden="true" />
       <span className="playing-card-label">
         <span className="playing-card-role">{validRole}</span>

@@ -218,43 +218,41 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
 
     return (
       <main className="lobby-bg lobby-room-page fixed inset-0 z-10 overflow-y-auto">
-          <header className="room-heading lobby-room-header">
-            <div>
-              <p className="eyebrow">THE SECRET COUNCIL</p>
-              <h1>โต๊ะสภาลับ</h1>
-            </div>
-            <div className="room-code-panel">
-              <span>รหัสห้อง</span>
-              <strong className="room-code-value">{currentRoom}</strong>
-              <button type="button" className="button-secondary copy-code-button" onClick={() => void handleCopyCode()}>
-                {copied ? 'คัดลอกแล้ว' : 'คัดลอกรหัส'}
-              </button>
-            </div>
-            <nav className="lobby-room-header-actions" aria-label="เมนูห้อง">
-              <button type="button" className="button-secondary" onClick={onShowRules}>วิธีเล่นและกติกา</button>
-              <button type="button" className="button-secondary leave-room-button" disabled={isProcessing}
-                onClick={() => void handleLeaveRoom()}>ออกจากห้อง</button>
-            </nav>
-          </header>
-        <section className="lobby-card lobby-card-room">
-          <p className="room-privacy-note">
-            ระบบตรวจและดำเนินเกมบนอุปกรณ์เจ้าของห้อง เขาจึงอาจเห็นหรือแก้ข้อมูลไพ่ได้ ควรเล่นกับคนที่ไว้ใจ
-          </p>
-
-          <div className="lobby-room-summary" aria-live="polite">
-            <strong>ผู้เล่น {players.length}/6</strong>
-            <span>พร้อมเล่น {players.filter(player => player.isReady === true).length}/{players.length}</span>
+        <header className="room-heading lobby-room-header">
+          <div>
+            <h1>โต๊ะสภาลับ</h1>
+            <p className="lobby-room-subtitle">สภาลับ · ห้องรอผู้เล่น</p>
           </div>
+          <div className="room-code-panel">
+            <span>รหัสห้อง</span>
+            <strong className="room-code-value">{currentRoom}</strong>
+            <button type="button" className="button-secondary copy-code-button" onClick={() => void handleCopyCode()}>
+              {copied ? 'คัดลอกแล้ว' : 'คัดลอกรหัส'}
+            </button>
+          </div>
+          <nav className="lobby-room-header-actions" aria-label="เมนูห้อง">
+            <button type="button" className="button-secondary" onClick={onShowRules}>วิธีเล่นและกติกา</button>
+            <button type="button" className="button-secondary leave-room-button" disabled={isProcessing}
+              onClick={() => void handleLeaveRoom()}>ออกจากห้อง</button>
+          </nav>
+        </header>
+        <section className="lobby-card lobby-card-room">
+          <div className="lobby-meta-bar">
+            <div className="lobby-room-summary" aria-live="polite">
+              <strong>ผู้เล่น {players.length}/6</strong>
+              <span>พร้อมเล่น {players.filter(player => player.isReady === true).length}/{players.length}</span>
+            </div>
 
-          <section className="room-time-settings" aria-labelledby="response-time-label">
-            <div><label id="response-time-label" htmlFor={isAdmin ? 'response-time' : undefined}>เวลาตอบโต้</label>
-              <p>สำหรับยอมผ่าน จับโกหก และบล็อก · หมดเวลาเท่ากับยอมผ่าน</p></div>
-            {isAdmin ? <select id="response-time" value={responseTimeoutSeconds}
-              disabled={isProcessing || roomStatus !== 'lobby'}
-              onChange={event => void handleTimeoutChange(Number(event.target.value))}>
-              {RESPONSE_TIMEOUT_OPTIONS.map(seconds => <option key={seconds} value={seconds}>{seconds} วินาที</option>)}
-            </select> : <strong>{responseTimeoutSeconds} วินาที <small>เจ้าของห้องเป็นผู้ตั้ง</small></strong>}
-          </section>
+            <div className="room-time-settings" role="group" aria-label="ตั้งค่าเวลาตอบโต้">
+              <label id="response-time-label" htmlFor={isAdmin ? 'response-time' : undefined}>เวลาตอบโต้</label>
+              <p>สำหรับยอมผ่าน จับโกหก และบล็อก · หมดเวลาเท่ากับยอมผ่าน</p>
+              {isAdmin ? <select id="response-time" value={responseTimeoutSeconds}
+                disabled={isProcessing || roomStatus !== 'lobby'}
+                onChange={event => void handleTimeoutChange(Number(event.target.value))}>
+                {RESPONSE_TIMEOUT_OPTIONS.map(seconds => <option key={seconds} value={seconds}>{seconds} วินาที</option>)}
+              </select> : <strong>{responseTimeoutSeconds} วินาที <small>เจ้าของห้องเป็นผู้ตั้ง</small></strong>}
+            </div>
+          </div>
 
           <CouncilTable players={players} viewerUid={user.token} ownerUid={ownerUid} isProcessing={isProcessing}
             onKick={handleKickPlayer} readyControl={<div className="lobby-ready-actions">
@@ -268,6 +266,10 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
                 onClick={() => void handleReadyChange(false)}>ยกเลิกความพร้อม</button>}
               {isAdmin && !canStart && <span className="start-disabled-reason" role="status">{startReason}</span>}
             </div>} />
+
+          <p className="room-privacy-note">
+            ระบบตรวจและดำเนินเกมบนอุปกรณ์เจ้าของห้อง เขาจึงอาจเห็นหรือแก้ข้อมูลไพ่ได้ ควรเล่นกับคนที่ไว้ใจ
+          </p>
         </section>
       </main>
     );
@@ -276,7 +278,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
   return (
     <main className="lobby-bg lobby-entry-page council-entry fixed inset-0 z-10 overflow-y-auto">
       <header className="council-entry-header">
-        <span className="council-brand">COUP <small>THE SECRET COUNCIL</small></span>
+        <span className="council-brand">COUP <small>The Secret Council</small></span>
         <nav className="council-entry-nav" aria-label="เมนูล็อบบี้">
           <button type="button" className="council-rules-button" onClick={onShowRules}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 5c-3-2-6-2-10-1v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-4-1-7-1-10 1Zm0 0v15" /></svg>วิธีเล่นและกติกา</button>
           <button type="button" className="button-text" onClick={onLogout}>ออกจากระบบ</button>
@@ -284,7 +286,6 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
       </header>
       <section className="lobby-card lobby-card-entry">
         <header className="entry-heading">
-          <p className="eyebrow">THE COUNCIL AWAITS</p>
           <h1>เลือกเข้าสู่สภา</h1>
           <p>สร้างห้องแล้วชวนเพื่อน หรือเข้าร่วมด้วยรหัสที่ได้รับ</p>
         </header>
@@ -294,9 +295,8 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
         <div className="lobby-entry-actions">
           <section className="room-route room-route-create" aria-labelledby="create-room-title">
             <div className="route-art route-art-council" aria-hidden="true" />
-            <p className="route-kicker">ชวนเพื่อนมาที่โต๊ะของคุณ</p>
             <h2 id="create-room-title">สร้างห้องใหม่</h2>
-            <p className="route-description">เปิดโต๊ะสภาลับ แล้วส่งรหัสห้องให้เพื่อน<br />เริ่มเกมได้เมื่อมีผู้เล่น 2–6 คนพร้อมเล่น</p>
+            <p className="route-description">เปิดโต๊ะสภาลับ แล้วส่งรหัสห้องให้เพื่อน<br />เริ่มเกมได้เมื่อมีผู้เล่น 2 ถึง 6 คนพร้อมเล่น</p>
             <div className="route-bottom"><p className="route-detail">คุณจะเป็นเจ้าของห้อง</p>
           <button type="button" className="button-primary" disabled={isProcessing || !avatarId} onClick={() => void handleCreateRoom()}>
             {isProcessing ? 'กำลังดำเนินการ…' : 'สร้างห้องใหม่'}
@@ -305,7 +305,6 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
           </section>
           <section className="room-route room-route-join" aria-labelledby="join-room-title">
             <div className="route-art route-art-city" aria-hidden="true" />
-            <p className="route-kicker">มีเพื่อนเปิดห้องไว้แล้ว</p>
             <h2 id="join-room-title">เข้าร่วมด้วยรหัส</h2>
             <p className="route-description">รับรหัสจากเจ้าของห้อง<br />แล้วกรอกด้านล่างเพื่อเข้าร่วมโต๊ะเดียวกัน</p>
           <div className="join-room-form">
@@ -321,7 +320,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
         </div>
         {!avatarId && <p className="route-selection-note" role="status">เลือกตัวละครด้านบนก่อนสร้างห้องหรือเข้าร่วม</p>}
         <div className="entry-footer-actions">
-          <span>ผู้เล่น 2–6 คน · ทุกคนต้องกดพร้อมก่อนเริ่ม</span>
+          <span>ผู้เล่น 2 ถึง 6 คน · ทุกคนต้องกดพร้อมก่อนเริ่ม</span>
         </div>
         <details className="council-room-note"><summary>ห้องที่ไม่มีการใช้งานจะปิดเมื่อใด?</summary><p className="lobby-maintenance-note">ล็อบบี้ที่ไม่มีการจัดการครบ 30 นาทีจะปิดเมื่อมีสมาชิกเปิดหน้าเว็บอยู่ หากทุกคนปิดหน้า ระบบจะตรวจเมื่อมีสมาชิกกลับมา</p></details>
       </section>
