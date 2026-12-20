@@ -27,6 +27,7 @@ export default function TableOverview({ players, room, viewerUid }: { players: P
       return <li key={player.id} data-current={active} data-target={target} data-eliminated={!!player.isDead} data-player-id={player.id}>
         <div className="overview-player">
           <b title={player.name}>{player.name}{player.id === viewerUid ? ' (คุณ)' : ''}</b>
+          <span className="overview-coins" aria-label={`${player.coins} เหรียญ`}><GameIcon kind="coin" className="game-icon-coin" />{player.coins}</span>
           {stateLabel && <small>{target && needsResponse ? `เป้าหมาย · ${stateLabel}` : stateLabel}</small>}
         </div>
       </li>;
