@@ -4,8 +4,27 @@ import PlayingCard from './PlayingCard';
 const roles = ['Duke', 'Assassin', 'Captain', 'Ambassador', 'Contessa'] as const;
 type ActionRole = typeof roles[number];
 
+// Roles with generated Kling AI 24fps clips; remaining roles use v2 key-art + SVG VFX.
+const VIDEO_ROLES: ReadonlySet<ActionRole> = new Set(['Duke', 'Assassin', 'Captain']);
+
 function isActionRole(role: string): role is ActionRole {
   return (roles as readonly string[]).includes(role);
+}
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return reduced;
 }
 
 const ROLE_VFX_COLOR: Record<ActionRole, string> = {
@@ -129,8 +148,12 @@ export default function ActionCharacter({ role, animate, blocking }: {
   role: string; animate: boolean; blocking: boolean;
 }) {
   const [loadedSrc, setLoadedSrc] = useState('');
+  const [videoFailedSrc, setVideoFailedSrc] = useState('');
+  const reducedMotion = usePrefersReducedMotion();
   const validRole = isActionRole(role);
-  const artSrc = validRole ? `/assets/secret-council/action-${role.toLowerCase()}-v2.webp` : '';
+  const slug = validRole ? role.toLowerCase() : '';
+  const artSrc = validRole ? `/assets/secret-council/action-${slug}-v2.webp` : '';
+  const videoSrc = validRole && VIDEO_ROLES.has(role) ? `/assets/secret-council/action-${slug}-v3.mp4` : '';
   const loaded = Boolean(artSrc) && loadedSrc === artSrc;
 
   useEffect(() => {
@@ -144,12 +167,34 @@ export default function ActionCharacter({ role, animate, blocking }: {
   }, [artSrc]);
 
   if (!validRole) return null;
-  const playing = animate && loaded;
+  const useVideo = Boolean(videoSrc) && animate && !reducedMotion && videoFailedSrc !== videoSrc;
+  const playing = animate && loaded && !useVideo && !reducedMotion;
 
   return (
-    <figure className={`action-character${playing ? ' action-character-playing' : ''}`} data-role={role} data-animated={playing} data-blocking={blocking}>
+    <figure
+      className={`action-character${playing ? ' action-character-playing' : ''}${useVideo ? ' action-character-video-active' : ''}`}
+      data-role={role}
+      data-animated={(playing || useVideo) && loaded}
+      data-media={useVideo ? 'video' : loaded ? 'image' : 'fallback'}
+      data-blocking={blocking}
+    >
       <div className="action-character-stage" aria-hidden="true">
-        {loaded ? (
+        {useVideo ? (
+          <>
+            <video
+              key={videoSrc}
+              className="action-character-video"
+              src={videoSrc}
+              poster={artSrc}
+              autoPlay
+              muted
+              playsInline
+              preload="auto"
+              onError={() => setVideoFailedSrc(videoSrc)}
+            />
+            <div className="action-character-scrim" />
+          </>
+        ) : loaded ? (
           <>
             <img className={`action-character-art${playing ? ' action-character-art-playing' : ''}`} src={artSrc} alt="" draggable={false} />
             <div className="action-character-scrim" />
