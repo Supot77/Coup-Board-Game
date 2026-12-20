@@ -41,22 +41,24 @@ export default function ResponseDecision({ gameState, pending, players, myPlayer
     </div>
     <div className="response-decision-details">
       <ActionCharacter role={claimedRole} animate={animateCharacter} blocking={blocking} />
-      {waitingForMe && <aside className="response-guide" aria-label="คำแนะนำการตอบโต้">
-        {blocking ? <p>ยอมรับการบล็อก หรือจับโกหก {claimedRole}</p> : <>
-          {held.length > 0 && <p className="held-role-advice">มี {held.join(' / ')} · บล็อกได้จริง</p>}
-          {blockRoles.length > 0 && held.length === 0 && <p>ไม่มีบทบาทสำหรับบล็อกครั้งนี้</p>}
-          {bluff.length > 0 && <p>อ้าง {bluff.join(' / ')} บล็อกได้ (เสี่ยงเสีย 1 ใบ)</p>}
-          {blockRoles.length === 0 && <p>{['Steal', 'Assassinate'].includes(pending?.actionName) ? 'คุณไม่ได้เป็นเป้าหมาย · บล็อกไม่ได้' : `${getActionLabel(pending?.actionName)} บล็อกไม่ได้`}</p>}
-        </>}
-        {targetedAssassination && <p>ถ้าจับโกหกผิดหรืออ้าง Contessa พลาด อาจเสียรวม 2 ใบ</p>}
-        <details className="response-explanation"><summary>ผลของแต่ละตัวเลือก</summary>
-          <p>{passConsequence}</p>
-          {challengeAllowed && <p>จับโกหก: ตรวจ {claimedRole} คนแพ้เสียไพ่ 1 ใบ</p>}
-        </details>
-      </aside>}
-      <button type="button" className="utility-button" aria-expanded={peek} onClick={() => setPeek(!peek)}>{peek ? 'ซ่อนไพ่ในมือ' : 'ดูไพ่ในมือของฉัน'}</button>
-      {peek && <div className="influence-cards small-hand">{myPlayer.cards?.map((card: any, index: number) => <PlayingCard key={index} role={card.character} revealed={card.isDead} className="influence-card" />)}</div>}
-      <p className="muted-copy">ปิดชั่วคราวได้ (ยังไม่ถือว่าผ่าน)</p>
+      <div className="response-decision-side">
+        {waitingForMe && <aside className="response-guide" aria-label="คำแนะนำการตอบโต้">
+          {blocking ? <p>ยอมรับการบล็อก หรือจับโกหก {claimedRole}</p> : <>
+            {held.length > 0 && <p className="held-role-advice">มี {held.join(' / ')} · บล็อกได้จริง</p>}
+            {blockRoles.length > 0 && held.length === 0 && <p>ไม่มีบทบาทสำหรับบล็อกครั้งนี้</p>}
+            {bluff.length > 0 && <p>อ้าง {bluff.join(' / ')} บล็อกได้ (เสี่ยงเสีย 1 ใบ)</p>}
+            {blockRoles.length === 0 && <p>{['Steal', 'Assassinate'].includes(pending?.actionName) ? 'คุณไม่ได้เป็นเป้าหมาย · บล็อกไม่ได้' : `${getActionLabel(pending?.actionName)} บล็อกไม่ได้`}</p>}
+          </>}
+          {targetedAssassination && <p>ถ้าจับโกหกผิดหรืออ้าง Contessa พลาด อาจเสียรวม 2 ใบ</p>}
+          <details className="response-explanation"><summary>ผลของแต่ละตัวเลือก</summary>
+            <p>{passConsequence}</p>
+            {challengeAllowed && <p>จับโกหก: ตรวจ {claimedRole} คนแพ้เสียไพ่ 1 ใบ</p>}
+          </details>
+        </aside>}
+        <button type="button" className="utility-button" aria-expanded={peek} onClick={() => setPeek(!peek)}>{peek ? 'ซ่อนไพ่ในมือ' : 'ดูไพ่ในมือของฉัน'}</button>
+        {peek && <div className="influence-cards small-hand">{myPlayer.cards?.map((card: any, index: number) => <PlayingCard key={index} role={card.character} revealed={card.isDead} className="influence-card" />)}</div>}
+        <p className="muted-copy">ปิดชั่วคราวได้ (ยังไม่ถือว่าผ่าน)</p>
+      </div>
     </div>
     <div className="response-decision-controls">
       {waitingForMe ? <div className="response-buttons">

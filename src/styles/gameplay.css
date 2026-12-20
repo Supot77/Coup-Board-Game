@@ -1512,6 +1512,93 @@
   width: 80px;
 }
 
+.response-decision-side {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.response-decision-side > button {
+  justify-self: start;
+}
+
+.response-decision-side > .muted-copy {
+  margin: 0;
+}
+
+.response-decision-side .response-guide {
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .game-event-dialog .dialog-surface:not(:has(.action-character)) {
+    height: auto;
+    max-height: min(720px, 100%);
+  }
+
+  .game-event-dialog .dialog-surface:has(.action-character) {
+    width: min(820px, 100%);
+    height: auto;
+    max-height: min(720px, 100%);
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .response-decision-details:has(> .action-character) {
+    display: grid;
+    grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-2);
+    margin: 0;
+    padding: var(--space-3) var(--space-3) var(--space-3);
+    text-align: center;
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-stage {
+    width: 100%;
+    height: clamp(150px, 34dvh, 288px);
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-sprite {
+    width: auto;
+    height: 100%;
+    aspect-ratio: 1 / 2;
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character .action-character-fallback {
+    width: auto;
+    height: min(240px, 90%);
+    max-width: 100%;
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character figcaption {
+    text-align: center;
+    justify-items: center;
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character figcaption strong {
+    font-size: 26px;
+  }
+}
+
+@media (min-width: 900px) {
+  .game-event-dialog .dialog-surface:has(.action-character) {
+    width: min(860px, 100%);
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .response-decision-details:has(> .action-character) {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+}
+
 @keyframes actionCharacterGesture {
   from { background-position-x: 0%; }
   to { background-position-x: 100%; }
