@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyGameCommand } from '../../src/core/gameEngine.ts';
 import { buildPublicGameEvent, summarizeRound } from '../../src/core/gameEvents.ts';
-import { getResponseSecondsLeft } from '../../src/core/responseTiming.ts';
+import { createServerClockTracker, getResponseSecondsLeft } from '../../src/core/responseTiming.ts';
 
 function game() {
   return {
@@ -79,4 +79,31 @@ test('stale target confirmations cannot act in a different round or turn', () =>
   assert.throws(() => applyGameCommand(state, 'a', { type: 'action', actionName: 'Coup', targetId: 'b', expectedTurnNumber: 2 }), /เปลี่ยน/);
   assert.equal(state.players.a.coins, 7);
   assert.equal(state.room.gameState, 'waiting_for_action');
+});
+
+test('countdown clamps to configured duration and calibrates slow or fast device clocks against server timestamps', () => {
+  // Device clock 15 seconds behind server timestamp must never display 30s on a 15s window.
+  const room = { responseTimeoutSeconds: 15, responseStartedAt: 20_000, responseWindowId: 'r1:1', lastActivityAt: 20_000 };
+  assert.equal(getResponseSecondsLeft(room, 5_000), 15);
+
+  const slowTracker = createServerClockTracker();
+  slowTracker.observe({ responseWindowId: null, responseStartedAt: null, lastActivityAt: 10_000 }, 0);
+  const slowOffset = slowTracker.observe(room, 5_000);
+  assert.equal(slowOffset, 15_000);
+  assert.equal(getResponseSecondsLeft(room, slowTracker.now(5_000)), 15);
+  assert.equal(getResponseSecondsLeft(room, slowTracker.now(10_000)), 10);
+  assert.equal(getResponseSecondsLeft(room, slowTracker.now(20_000)), 0);
+
+  // Device clock 20 seconds ahead of server must stay enabled for full 15s instead of expiring immediately.
+  const fastTracker = createServerClockTracker();
+  fastTracker.observe({ responseWindowId: null, responseStartedAt: null, lastActivityAt: 10_000 }, 30_000);
+  const fastOffset = fastTracker.observe(room, 40_000);
+  assert.equal(fastOffset, -20_000);
+  assert.equal(getResponseSecondsLeft(room, fastTracker.now(40_000)), 15);
+
+  // Initial mid-window snapshot and backdated timestamps never overwrite offset.
+  const initialTracker = createServerClockTracker();
+  assert.equal(initialTracker.observe(room, 27_000), 0);
+  assert.equal(initialTracker.observe({ ...room, responseStartedAt: 13_000 }, 27_000), 0);
+  assert.equal(getResponseSecondsLeft({ ...room, responseStartedAt: 13_000 }, 20_000), 8);
 });

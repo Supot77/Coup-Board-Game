@@ -22,5 +22,57 @@ export function responseDeadlineMillis(room: { responseStartedAt?: unknown; resp
 
 export function getResponseSecondsLeft(room: Parameters<typeof responseDeadlineMillis>[0], now = Date.now()): number | null {
   const deadline = responseDeadlineMillis(room);
-  return deadline === null ? null : Math.max(0, Math.ceil((deadline - now) / 1000));
+  if (deadline === null) return null;
+  const maxSeconds = getResponseTimeoutSeconds(room.responseTimeoutSeconds);
+  return Math.min(maxSeconds, Math.max(0, Math.ceil((deadline - now) / 1000)));
+}
+
+export interface ClockSampleRoom {
+  responseWindowId?: unknown;
+  responseStartedAt?: unknown;
+  lastActivityAt?: unknown;
+  hostSeenAt?: unknown;
+}
+
+export function createServerClockTracker(initialOffsetMs = 0) {
+  let offsetMs = Number.isFinite(initialOffsetMs) ? initialOffsetMs : 0;
+  let initialized = false;
+  let lastWindowId: string | null = null;
+  let lastWindowStartMs: number | null = null;
+  let lastActivityMs: number | null = null;
+  let lastHostSeenMs: number | null = null;
+
+  return {
+    getOffsetMs: () => offsetMs,
+    now: (localNow = Date.now()) => localNow + offsetMs,
+    observe(room: ClockSampleRoom, localNow = Date.now()): number {
+      const windowId = typeof room.responseWindowId === 'string' && room.responseWindowId ? room.responseWindowId : null;
+      const windowStartMs = timestampMillis(room.responseStartedAt);
+      const activityMs = timestampMillis(room.lastActivityAt);
+      const hostSeenMs = timestampMillis(room.hostSeenAt);
+
+      if (!initialized) {
+        initialized = true;
+      } else if (windowId && windowId !== lastWindowId && windowStartMs !== null
+        && (lastWindowStartMs === null || windowStartMs > lastWindowStartMs)) {
+        offsetMs = windowStartMs - localNow;
+      } else if (activityMs !== null && lastActivityMs !== null && activityMs > lastActivityMs) {
+        offsetMs = activityMs - localNow;
+      } else if (hostSeenMs !== null && lastHostSeenMs !== null && hostSeenMs > lastHostSeenMs) {
+        offsetMs = hostSeenMs - localNow;
+      }
+
+      if (windowId) lastWindowId = windowId;
+      if (windowStartMs !== null && (lastWindowStartMs === null || windowStartMs > lastWindowStartMs)) {
+        lastWindowStartMs = windowStartMs;
+      }
+      if (activityMs !== null && (lastActivityMs === null || activityMs > lastActivityMs)) {
+        lastActivityMs = activityMs;
+      }
+      if (hostSeenMs !== null && (lastHostSeenMs === null || hostSeenMs > lastHostSeenMs)) {
+        lastHostSeenMs = hostSeenMs;
+      }
+      return offsetMs;
+    },
+  };
 }

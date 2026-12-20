@@ -13,7 +13,7 @@ import ActionLog from './ActionLog.jsx';
 import PlayerActionPanel from './PlayerActionPanel.jsx';
 import GameIcon from './GameIcon';
 import { isRoomAccessLost, ROOM_UNAVAILABLE_MESSAGE } from '../core/roomAccess';
-import { getResponseSecondsLeft, getResponseTimeoutSeconds, timestampMillis } from '../core/responseTiming';
+import { createServerClockTracker, getResponseSecondsLeft, getResponseTimeoutSeconds, timestampMillis } from '../core/responseTiming';
 import type { PublicGameEvent } from '../core/gameEvents';
 import TableOverview from './TableOverview';
 import GameFeedback from './GameFeedback';
@@ -48,6 +48,11 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
   const [online, setOnline] = useState(() => navigator.onLine);
   const [fromCache, setFromCache] = useState(false);
   const [wallNow, setWallNow] = useState(Date.now);
+  const [serverOffsetMs, setServerOffsetMs] = useState(() => {
+    const saved = Number(safeStorageGet('session', 'coup_clock_offset_ms'));
+    return Number.isFinite(saved) ? saved : 0;
+  });
+  const clockTrackerRef = useRef(createServerClockTracker(serverOffsetMs));
   const [commandStage, setCommandStage] = useState<'sending' | 'received' | null>(null);
   const [queuedAt, setQueuedAt] = useState(0);
   const commandBusy = useRef(false);
@@ -86,6 +91,14 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
         return;
       }
       const data = snapshot.data();
+      if (!fromCache && !snapshot.metadata?.hasPendingWrites) {
+        const previousOffset = clockTrackerRef.current.getOffsetMs();
+        const nextOffset = clockTrackerRef.current.observe(data, Date.now());
+        if (nextOffset !== previousOffset) {
+          setServerOffsetMs(nextOffset);
+          safeStorageSet('session', 'coup_clock_offset_ms', String(nextOffset));
+        }
+      }
       setRoomData(data);
       if (data.gameState !== 'game_over') setVictoryOpen(true);
       if (data.status === 'lobby') { active = false; onLeaveGame(); return; }
@@ -153,7 +166,8 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
   const alivePlayers = players.filter(player => !player.isDead);
   const gameState = roomData?.gameState;
   const isMyTurn = roomData?.turnOrder?.[roomData?.currentTurnIndex] === user.token;
-  const timeLeft = roomData ? getResponseSecondsLeft(roomData, wallNow) : null;
+  const estimatedServerNow = wallNow + serverOffsetMs;
+  const timeLeft = roomData ? getResponseSecondsLeft(roomData, estimatedServerNow) : null;
   const gameTime = roomData?.gameStartedAt ? Math.max(0, Math.floor(((roomData.gameEndedAt ?? wallNow) - roomData.gameStartedAt) / 1000)) : 0;
   const myActionTurn = isMyTurn && gameState === 'waiting_for_action' && !!basePlayer && !basePlayer.isDead;
   const responding = gameState === 'waiting_for_responses' || gameState === 'waiting_for_block_responses';
@@ -295,7 +309,7 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
     : commandStage === 'sending' ? 'กำลังส่งคำสั่ง…'
     : waitingHost ? 'รับคำสั่งแล้ว · กำลังรออุปกรณ์เจ้าของห้อง ไม่ต้องกดส่งซ้ำ'
     : commandStage === 'received' ? 'รับคำสั่งแล้ว · กำลังประมวลผล'
-    : hostSeenAt !== null && wallNow - hostSeenAt > 45_000 && gameState !== 'game_over' ? 'ยังไม่ได้รับสัญญาณล่าสุดจากเจ้าของห้อง · เกมอาจรอการเชื่อมต่อ' : '';
+    : hostSeenAt !== null && estimatedServerNow - hostSeenAt > 45_000 && gameState !== 'game_over' ? 'ยังไม่ได้รับสัญญาณล่าสุดจากเจ้าของห้อง · เกมอาจรอการเชื่อมต่อ' : '';
 
   return (
     <div className="gameboard-bg game-shell">

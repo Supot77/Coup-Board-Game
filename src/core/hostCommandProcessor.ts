@@ -5,7 +5,7 @@ import {
 import { db } from './firebase.ts';
 import { applyGameCommand, GameRuleError, type Aggregate, type PrivatePlayer, type PublicPlayer, type Room, type Role } from './gameEngine.ts';
 import { buildPublicGameEvent } from './gameEvents.ts';
-import { responseDeadlineMillis, timestampMillis } from './responseTiming.ts';
+import { createServerClockTracker, responseDeadlineMillis, timestampMillis } from './responseTiming.ts';
 import { submitGameCommand } from './gameCommands.ts';
 
 function ruleMessage(error: unknown) {
@@ -115,6 +115,7 @@ export function watchHostCommands(
   let expiringWindow: string | null = null;
   let lastExpireAt = 0;
   let maintaining = false;
+  const clockTracker = createServerClockTracker();
   const reportError = (error: unknown) => { if (active) onError(error); };
   const drainQueue = async () => {
     if (draining || !active) return;
@@ -166,9 +167,10 @@ export function watchHostCommands(
       } else if (responding) {
         const deadline = responseDeadlineMillis(latestRoom);
         const windowId = latestRoom.responseWindowId as string;
+        const estServerNow = clockTracker.now();
         if (expiringWindow && expiringWindow !== windowId) { expiringWindow = null; lastExpireAt = 0; }
         const retryDue = expiringWindow !== windowId || Date.now() - lastExpireAt >= 3000;
-        if (deadline !== null && Date.now() >= deadline && retryDue) {
+        if (deadline !== null && estServerNow >= deadline && retryDue) {
           expiringWindow = windowId;
           lastExpireAt = Date.now();
           try { await submitGameCommand(roomCode, hostUid, { type: 'expireResponses', responseWindowId: windowId }, database); }
@@ -181,6 +183,7 @@ export function watchHostCommands(
   const unsubscribeRoom = onSnapshot(roomRef, { includeMetadataChanges: true }, snapshot => {
     if (!active || snapshot.metadata.hasPendingWrites || snapshot.metadata.fromCache) return;
     latestRoom = snapshot.exists() ? snapshot.data() as Room : null;
+    if (latestRoom) clockTracker.observe(latestRoom, Date.now());
     void maintain();
   }, reportError);
   const expiryTimer = setInterval(() => { void maintain(); }, 1000);

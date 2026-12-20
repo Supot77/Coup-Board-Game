@@ -1457,59 +1457,278 @@
   max-height: 320px;
 }
 
-/* Claimed role character gesture */
+/* Claimed role character cinematic showcase */
 .action-character {
-  display: flex;
+  --role-accent: #D2AA68;
+  --role-accent-soft: rgb(210 170 104 / .28);
+  --role-glow: rgb(210 170 104 / .42);
+  --role-bg: linear-gradient(155deg, #172731, #091118);
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
   margin: 0 0 var(--space-3);
-  padding: var(--space-2) var(--space-3) 0;
-  border: 1px solid var(--sc-night-rule);
-  border-radius: var(--radius-sm);
-  background: var(--sc-character-stage-bg);
+  padding: var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--role-accent) 52%, var(--sc-night-rule));
+  border-radius: var(--radius-md);
+  background: var(--role-bg);
   color: var(--sc-night-ink);
+  box-shadow: 0 8px 24px rgb(5 9 13 / .34), inset 0 1px 0 rgb(255 249 238 / .12);
+  overflow: hidden;
   pointer-events: none;
 }
 
-.action-character-stage {
-  width: 160px;
-  height: 160px;
-  flex: 0 0 auto;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
+.action-character[data-role="Duke"] {
+  --role-accent: #E2BE74;
+  --role-accent-soft: rgb(226 190 116 / .32);
+  --role-glow: rgb(62 145 138 / .48);
+  --role-bg: linear-gradient(155deg, #132B33, #091217);
 }
 
-.action-character-sprite {
-  width: 80px;
-  height: 160px;
-  background-position: 100% 0;
-  background-size: 600% 100%;
-  background-repeat: no-repeat;
+.action-character[data-role="Assassin"] {
+  --role-accent: #E55A4F;
+  --role-accent-soft: rgb(229 90 79 / .34);
+  --role-glow: rgb(182 50 44 / .58);
+  --role-bg: linear-gradient(155deg, #2A1315, #090A0E);
+}
+
+.action-character[data-role="Captain"] {
+  --role-accent: #68C8BF;
+  --role-accent-soft: rgb(104 200 191 / .3);
+  --role-glow: rgb(82 125 145 / .52);
+  --role-bg: linear-gradient(155deg, #122835, #081016);
+}
+
+.action-character[data-role="Ambassador"] {
+  --role-accent: #C7A8D8;
+  --role-accent-soft: rgb(199 168 216 / .32);
+  --role-glow: rgb(166 135 176 / .52);
+  --role-bg: linear-gradient(155deg, #221B2E, #0B0D14);
+}
+
+.action-character[data-role="Contessa"] {
+  --role-accent: #DFB5CE;
+  --role-accent-soft: rgb(223 181 206 / .32);
+  --role-glow: rgb(167 93 105 / .52);
+  --role-bg: linear-gradient(155deg, #241928, #0A0C12);
 }
 
 .action-character-playing {
-  animation: actionCharacterGesture 720ms steps(5, end) both;
+  animation: actionCardImpact 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.action-character-playing[data-role="Assassin"] {
+  animation: actionCardImpact 720ms cubic-bezier(0.16, 1, 0.3, 1) both, actionAssassinShake 360ms ease-out 100ms both;
+}
+
+.action-character-stage {
+  position: relative;
+  width: 104px;
+  aspect-ratio: 2 / 3;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: calc(var(--radius-md) - 4px);
+  display: grid;
+  place-items: center;
+  background: #080E14;
+  box-shadow: 0 6px 18px rgb(0 0 0 / .42), inset 0 0 0 1px rgb(255 249 238 / .14);
+}
+
+.action-character-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+  transform-origin: 50% 42%;
+  will-change: transform, filter;
+}
+
+.action-character-art-playing {
+  animation: actionArtReveal 1050ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.action-character-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 28%, transparent 45%, rgb(6 10 15 / .46) 100%),
+    linear-gradient(180deg, transparent 58%, rgb(6 10 15 / .52) 100%);
+  pointer-events: none;
+}
+
+.action-character-vfx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.action-vfx-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 42%, rgb(255 249 238 / .92), var(--role-accent-soft) 52%, transparent 82%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: actionImpactFlash 480ms ease-out both;
+}
+
+.action-vfx-sweep {
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(
+    112deg,
+    transparent 36%,
+    color-mix(in srgb, var(--role-accent) 45%, transparent) 46%,
+    rgb(255 250 240 / .85) 50%,
+    color-mix(in srgb, var(--role-accent) 45%, transparent) 54%,
+    transparent 64%
+  );
+  mix-blend-mode: screen;
+  transform: translateX(-68%);
+  opacity: 0;
+  animation: actionLightSweep 860ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+}
+
+.action-vfx-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+  overflow: visible;
+}
+
+/* Assassin VFX */
+.vfx-slash-trail {
+  transform-origin: center;
+  opacity: 0;
+  animation: vfxSlashTrail 520ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+.vfx-slash-core {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  opacity: 0;
+  animation: vfxSlashCore 460ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+.vfx-sparks {
+  transform-origin: 132px 170px;
+  opacity: 0;
+  animation: vfxSparksBurst 780ms ease-out 130ms both;
+}
+
+/* Duke VFX */
+.vfx-aura-ring {
+  transform-origin: 120px 166px;
+  opacity: 0;
+  animation: vfxAuraExpand 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.vfx-rays {
+  transform-origin: 120px 166px;
+  opacity: 0;
+  animation: vfxRaysBurst 760ms ease-out 60ms both;
+}
+.vfx-coins {
+  transform-origin: 120px 240px;
+  opacity: 0;
+  animation: vfxCoinsRise 1000ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+/* Captain VFX */
+.vfx-compass-ring {
+  transform-origin: 98px 186px;
+  opacity: 0;
+  animation: vfxRingPulse 820ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+.vfx-compass-ring-2 {
+  animation-delay: 140ms;
+  animation-duration: 920ms;
+}
+.vfx-speed-lines {
+  transform-origin: 120px 182px;
+  opacity: 0;
+  animation: vfxSpeedBurst 620ms ease-out 40ms both;
+}
+
+/* Ambassador VFX */
+.vfx-seal-orbit {
+  transform-origin: 120px 182px;
+  opacity: 0;
+  animation: vfxOrbitSpin 960ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.vfx-seal-orbit-2 {
+  animation-delay: 90ms;
+  animation-direction: reverse;
+}
+.vfx-card-glints {
+  transform-origin: 120px 182px;
+  opacity: 0;
+  animation: vfxGlintTwinkle 920ms ease-out 140ms both;
+}
+
+/* Contessa VFX */
+.vfx-shield-arc {
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  opacity: 0;
+  animation: vfxShieldDraw 680ms cubic-bezier(0.16, 1, 0.3, 1) 50ms both;
+}
+.vfx-shield-arc-2 {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation-delay: 120ms;
+}
+.vfx-deflect-flash {
+  transform-origin: 62px 128px;
+  opacity: 0;
+  animation: vfxDeflectFlash 520ms ease-out 80ms both;
+}
+.vfx-deflect-sparks {
+  transform-origin: 62px 128px;
+  opacity: 0;
+  animation: vfxDeflectSparks 760ms ease-out 80ms both;
 }
 
 .action-character figcaption {
+  position: relative;
+  z-index: 2;
   display: grid;
-  gap: var(--space-1);
+  gap: 3px;
   min-width: 0;
 }
 
-.action-character figcaption strong {
-  font: 600 22px/1.3 var(--sc-display);
+.action-character-kicker {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--role-accent) 18%, rgb(8 14 20 / .72));
+  border: 1px solid color-mix(in srgb, var(--role-accent) 48%, transparent);
+  color: color-mix(in srgb, var(--role-accent) 62%, #FFF9EE);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  line-height: 1.3;
 }
 
-.action-character figcaption span {
+.action-character figcaption strong {
+  font: 700 24px/1.15 var(--sc-display);
+  color: #FFF9EE;
+  text-shadow: 0 2px 12px rgb(0 0 0 / .68);
+}
+
+.action-character-caption {
   font-size: 12px;
+  line-height: 1.45;
   color: var(--sc-night-ink-soft);
+  text-shadow: 0 1px 6px rgb(0 0 0 / .65);
 }
 
 .action-character .action-character-fallback {
-  width: 80px;
+  width: 78%;
+  max-width: 140px;
 }
 
 .response-decision-side {
@@ -1538,70 +1757,214 @@
   }
 
   .game-event-dialog .dialog-surface:has(.action-character) {
-    width: min(820px, 100%);
+    width: min(840px, 100%);
     height: auto;
-    max-height: min(720px, 100%);
+    max-height: min(790px, calc(100dvh - 32px));
   }
 
   .game-event-dialog .response-decision[data-inline="false"] .response-decision-details:has(> .action-character) {
     display: grid;
-    grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
+    grid-template-columns: minmax(236px, 268px) minmax(0, 1fr);
     gap: var(--space-4);
     align-items: start;
   }
 
   .game-event-dialog .response-decision[data-inline="false"] .action-character {
-    flex-direction: column;
-    justify-content: center;
-    gap: var(--space-2);
+    display: block;
     margin: 0;
-    padding: var(--space-3) var(--space-3) var(--space-3);
+    padding: 0;
+    border-radius: var(--radius-md);
     text-align: center;
     position: sticky;
     top: 0;
     align-self: start;
+    box-shadow: 0 14px 36px rgb(5 9 13 / .45), 0 0 0 1px color-mix(in srgb, var(--role-accent) 42%, transparent);
   }
 
   .game-event-dialog .response-decision[data-inline="false"] .action-character-stage {
     width: 100%;
-    height: clamp(150px, 34dvh, 288px);
+    height: auto;
+    max-height: clamp(230px, 46dvh, 410px);
+    aspect-ratio: 2 / 3;
+    border-radius: inherit;
+    box-shadow: none;
   }
 
-  .game-event-dialog .response-decision[data-inline="false"] .action-character-sprite {
-    width: auto;
-    height: 100%;
-    aspect-ratio: 1 / 2;
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-art {
+    object-position: center 14%;
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-scrim {
+    background:
+      radial-gradient(ellipse at 50% 24%, transparent 48%, rgb(5 9 13 / .44) 100%),
+      linear-gradient(180deg, transparent 52%, rgb(5 9 13 / .76) 80%, rgb(5 9 13 / .94) 100%);
   }
 
   .game-event-dialog .response-decision[data-inline="false"] .action-character .action-character-fallback {
     width: auto;
-    height: min(240px, 90%);
-    max-width: 100%;
+    height: min(240px, 78%);
+    max-width: 82%;
   }
 
   .game-event-dialog .response-decision[data-inline="false"] .action-character figcaption {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    padding: var(--space-5) var(--space-3) var(--space-3);
     text-align: center;
     justify-items: center;
+    gap: 2px;
+  }
+
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-kicker {
+    justify-self: center;
+    margin-bottom: 2px;
   }
 
   .game-event-dialog .response-decision[data-inline="false"] .action-character figcaption strong {
-    font-size: 26px;
+    font-size: 30px;
+    letter-spacing: .02em;
   }
 }
 
 @media (min-width: 900px) {
   .game-event-dialog .dialog-surface:has(.action-character) {
-    width: min(860px, 100%);
+    width: min(880px, 100%);
   }
 
   .game-event-dialog .response-decision[data-inline="false"] .response-decision-details:has(> .action-character) {
-    grid-template-columns: 290px minmax(0, 1fr);
+    grid-template-columns: 274px minmax(0, 1fr);
   }
 }
 
-@keyframes actionCharacterGesture {
-  from { background-position-x: 0%; }
-  to { background-position-x: 100%; }
+@keyframes actionCardImpact {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 2px var(--role-accent), 0 0 38px var(--role-glow), 0 18px 40px rgb(0 0 0 / .55);
+  }
+  40% {
+    transform: scale(1.015);
+    box-shadow: 0 0 0 1px var(--role-accent), 0 0 28px var(--role-glow), 0 14px 36px rgb(0 0 0 / .48);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 14px 36px rgb(5 9 13 / .45), 0 0 0 1px color-mix(in srgb, var(--role-accent) 42%, transparent);
+  }
+}
+
+@keyframes actionAssassinShake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -5px 2px; }
+  45% { translate: 5px -2px; }
+  70% { translate: -3px 1px; }
+}
+
+@keyframes actionArtReveal {
+  0% {
+    transform: scale(1.24) translate3d(0, 4%, 0) rotate(-1.6deg);
+    filter: brightness(1.36) contrast(1.14) saturate(1.18);
+  }
+  32% {
+    transform: scale(1.06) translate3d(0, 0, 0) rotate(0.4deg);
+    filter: brightness(1.12) contrast(1.06) saturate(1.08);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0) rotate(0deg);
+    filter: brightness(1) contrast(1) saturate(1);
+  }
+}
+
+@keyframes actionImpactFlash {
+  0% { opacity: 0.72; transform: scale(0.86); }
+  22% { opacity: 0.45; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.25); }
+}
+
+@keyframes actionLightSweep {
+  0% { transform: translateX(-75%); opacity: 0; }
+  25% { opacity: 0.85; }
+  78% { opacity: 0.55; }
+  100% { transform: translateX(75%); opacity: 0; }
+}
+
+@keyframes vfxSlashTrail {
+  0% { opacity: 0; transform: scale(0.7) translate(-18px, 16px); }
+  28% { opacity: 1; transform: scale(1.02) translate(0, 0); }
+  100% { opacity: 0; transform: scale(1.08) translate(10px, -10px); }
+}
+
+@keyframes vfxSlashCore {
+  0% { stroke-dashoffset: 420; opacity: 0; }
+  30% { stroke-dashoffset: 0; opacity: 1; }
+  65% { stroke-dashoffset: 0; opacity: 0.85; }
+  100% { stroke-dashoffset: -120; opacity: 0; }
+}
+
+@keyframes vfxSparksBurst {
+  0% { opacity: 0; transform: scale(0.72); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.42) translate(6px, -16px); }
+}
+
+@keyframes vfxAuraExpand {
+  0% { opacity: 0; transform: scale(0.5); }
+  35% { opacity: 0.9; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.32); }
+}
+
+@keyframes vfxRaysBurst {
+  0% { opacity: 0; transform: scale(0.65); }
+  30% { opacity: 0.9; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+
+@keyframes vfxCoinsRise {
+  0% { opacity: 0; transform: translateY(22px) scale(0.8); }
+  28% { opacity: 1; transform: translateY(-6px) scale(1.04); }
+  100% { opacity: 0; transform: translateY(-28px) scale(1.12); }
+}
+
+@keyframes vfxRingPulse {
+  0% { opacity: 0; transform: scale(0.35); }
+  28% { opacity: 0.92; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
+@keyframes vfxSpeedBurst {
+  0% { opacity: 0; transform: scale(0.68); }
+  24% { opacity: 0.92; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.34); }
+}
+
+@keyframes vfxOrbitSpin {
+  0% { opacity: 0; transform: scale(0.72) rotate(-26deg); }
+  32% { opacity: 0.9; transform: scale(1.02) rotate(12deg); }
+  100% { opacity: 0; transform: scale(1.16) rotate(42deg); }
+}
+
+@keyframes vfxGlintTwinkle {
+  0% { opacity: 0; transform: scale(0.6); }
+  35% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(0.9); }
+}
+
+@keyframes vfxShieldDraw {
+  0% { stroke-dashoffset: 320; opacity: 0; }
+  35% { stroke-dashoffset: 0; opacity: 1; }
+  75% { stroke-dashoffset: 0; opacity: 0.72; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes vfxDeflectFlash {
+  0% { opacity: 0; transform: scale(0.3); }
+  28% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0; transform: scale(1.8); }
+}
+
+@keyframes vfxDeflectSparks {
+  0% { opacity: 0; transform: scale(0.55); }
+  25% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.45) translate(-8px, -10px); }
 }
 
 /* Opponent List (Left column) */
@@ -2385,10 +2748,9 @@
   .game-header-info .game-room-code { font-size: 13px; letter-spacing: .03em; overflow-wrap: normal; }
   .game-header-info .game-header-stats { flex-wrap: nowrap; gap: var(--space-3); margin: 0; order: 0; }
   .game-header-info .game-stat { white-space: nowrap; }
-  .action-character { gap: var(--space-2); padding: 0 var(--space-2); }
-  .action-character-stage { width: 120px; height: 120px; }
-  .action-character-sprite { width: 60px; height: 120px; }
-  .action-character figcaption strong { font-size: 19px; }
+  .action-character { grid-template-columns: 92px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-2); }
+  .action-character-stage { width: 92px; }
+  .action-character figcaption strong { font-size: 22px; }
 }
 
 @media (max-width: 480px) {
@@ -2414,12 +2776,43 @@
   .response-decision-summary { padding-block: var(--space-1); }
   .game-event-dialog .response-decision .decision-clock { margin-top: var(--space-1); padding-block: 2px; }
   .response-decision .response-buttons > button { min-height: 44px; padding-block: var(--space-1); }
+  .game-event-dialog .response-decision[data-inline="false"] .action-character {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: var(--space-2);
+    padding: var(--space-2);
+    text-align: left;
+  }
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-stage {
+    width: 74px;
+    max-height: none;
+    aspect-ratio: 2 / 3;
+    border-radius: calc(var(--radius-md) - 5px);
+  }
+  .game-event-dialog .response-decision[data-inline="false"] .action-character figcaption {
+    position: static;
+    padding: 0;
+    text-align: left;
+    justify-items: start;
+  }
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-kicker {
+    justify-self: start;
+  }
+  .game-event-dialog .response-decision[data-inline="false"] .action-character figcaption strong {
+    font-size: 20px;
+  }
+  .game-event-dialog .response-decision[data-inline="false"] .action-character-caption {
+    font-size: 11px;
+  }
   .game-shell .table-overview-heading { display: none; }
   .game-shell .overview-avatar { height: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .action-character-playing,
+  .action-character-art-playing,
+  .action-character-vfx,
+  .action-character-vfx *,
   .victory-seal,
   .turn-notice,
   .game-feedback,
@@ -2427,7 +2820,10 @@
   .feedback-transfer-icon,
   .playing-card.feedback-reveal-card,
   .playing-card.card-reveal-new {
-    animation: none;
+    animation: none !important;
+  }
+  .action-character-vfx {
+    display: none;
   }
   .decision-clock-bar > span {
     transition: none;
