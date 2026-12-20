@@ -42,25 +42,21 @@ export default function ResponseDecision({ gameState, pending, players, myPlayer
     <div className="response-decision-details">
       <ActionCharacter role={claimedRole} animate={animateCharacter} blocking={blocking} />
       {waitingForMe && <aside className="response-guide" aria-label="คำแนะนำการตอบโต้">
-        <h3>คุณตอบโต้ครั้งนี้ได้อย่างไร</h3>
-        <p>ไพ่ที่ยังใช้ได้ของคุณ: {[...ownedRoles].join(', ') || 'ไม่มี'}</p>
-        {blocking ? <p>ยอมรับการบล็อก หรือจับโกหกบทบาท {claimedRole} ได้</p> : <>
-          {held.length > 0 && <p className="held-role-advice">คุณมี {held.join(' หรือ ')} จึงบล็อก {getActionLabel(pending?.actionName)} ครั้งนี้ด้วยไพ่จริงได้</p>}
-          {blockRoles.length > 0 && held.length === 0 && <p>ไพ่ที่เหลือของคุณไม่มีบทบาทสำหรับบล็อกครั้งนี้</p>}
-          {bluff.length > 0 && <p>คุณยังอ้าง {bluff.join(' หรือ ')} เพื่อบล็อกได้ หากถูกจับโกหก คุณต้องเปิดเผยไพ่ 1 ใบ</p>}
-          {blockRoles.length === 0 && <p>{['Steal', 'Assassinate'].includes(pending?.actionName) ? 'คุณไม่ได้เป็นเป้าหมาย จึงบล็อกครั้งนี้ไม่ได้' : `${getActionLabel(pending?.actionName)} บล็อกไม่ได้`}</p>}
+        {blocking ? <p>ยอมรับการบล็อก หรือจับโกหก {claimedRole}</p> : <>
+          {held.length > 0 && <p className="held-role-advice">มี {held.join(' / ')} · บล็อกได้จริง</p>}
+          {blockRoles.length > 0 && held.length === 0 && <p>ไม่มีบทบาทสำหรับบล็อกครั้งนี้</p>}
+          {bluff.length > 0 && <p>อ้าง {bluff.join(' / ')} บล็อกได้ (เสี่ยงเสีย 1 ใบ)</p>}
+          {blockRoles.length === 0 && <p>{['Steal', 'Assassinate'].includes(pending?.actionName) ? 'คุณไม่ได้เป็นเป้าหมาย · บล็อกไม่ได้' : `${getActionLabel(pending?.actionName)} บล็อกไม่ได้`}</p>}
         </>}
-        {targetedAssassination && <p>ถ้าคุณจับโกหกผิด อาจเสียไพ่จากการท้าผิดและจากการลอบสังหาร รวม 2 ใบ</p>}
-        {targetedAssassination && bluff.includes('Contessa') && <p>ถ้าอ้าง Contessa ที่ไม่มีแล้วถูกจับได้ อาจเสียไพ่จากการบล็อกเท็จและการลอบสังหาร รวม 2 ใบ</p>}
-        <details className="response-explanation"><summary>อ่านผลของแต่ละตัวเลือก</summary>
+        {targetedAssassination && <p>ถ้าจับโกหกผิดหรืออ้าง Contessa พลาด อาจเสียรวม 2 ใบ</p>}
+        <details className="response-explanation"><summary>ผลของแต่ละตัวเลือก</summary>
           <p>{passConsequence}</p>
-          {challengeAllowed && <p>จับโกหกคือขอตรวจว่าอีกฝ่ายมี {claimedRole} หรือไม่ ถ้าเขามี คุณต้องเปิดเผยไพ่ 1 ใบ ถ้าเขาไม่มี เขาต้องเปิดเผยไพ่ 1 ใบ</p>}
-          {pending?.actionName === 'ForeignAid' && !blocking && <p>Foreign Aid ไม่ได้อ้างบทบาท จึงจับโกหกแอคชั่นนี้ไม่ได้ แต่จับโกหกผู้ที่อ้าง Duke เพื่อบล็อกได้</p>}
+          {challengeAllowed && <p>จับโกหก: ตรวจ {claimedRole} คนแพ้เสียไพ่ 1 ใบ</p>}
         </details>
       </aside>}
       <button type="button" className="utility-button" aria-expanded={peek} onClick={() => setPeek(!peek)}>{peek ? 'ซ่อนไพ่ในมือ' : 'ดูไพ่ในมือของฉัน'}</button>
       {peek && <div className="influence-cards small-hand">{myPlayer.cards?.map((card: any, index: number) => <PlayingCard key={index} role={card.character} revealed={card.isDead} className="influence-card" />)}</div>}
-      <p className="muted-copy">ปิดเพื่อดูกระดานได้ แล้วกด “เปิดเหตุการณ์” เพื่อกลับมา · การปิดไม่ใช่การปล่อยผ่าน</p>
+      <p className="muted-copy">ปิดชั่วคราวได้ (ยังไม่ถือว่าผ่าน)</p>
     </div>
     <div className="response-decision-controls">
       {waitingForMe ? <div className="response-buttons">

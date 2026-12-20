@@ -20,20 +20,20 @@ export default function VictoryScreen({ winnerName, isAdmin, onAdminReset, onClo
         </svg>
       </div>
       <h2>{winnerName || 'ไม่ทราบชื่อ'}</h2>
-      <p className="victory-label">ผู้ชนะของสภา · ผู้เหลืออิทธิพลเป็นคนสุดท้าย</p>
+      <p className="victory-label">ผู้ชนะของสภา</p>
       <dl className="victory-stats">
         <div><dt>เวลาเล่น</dt><dd>{duration === null ? '—' : `${Math.floor(duration / 60)}:${String(duration % 60).padStart(2, '0')}`}</dd></div>
         <div><dt>จำนวนตา</dt><dd>{room?.turnNumber || (stats.turns || '—')}</dd></div>
         <div><dt>จับโกหกสำเร็จ</dt><dd>{complete ? stats.successfulChallenges : '—'}</dd></div>
       </dl>
-      {!complete && <p className="muted-copy">รอบนี้มีข้อมูลไม่ครบ จึงไม่แสดงสถิติที่ยืนยันไม่ได้</p>}
+      {!complete && <p className="muted-copy">ข้อมูลรอบนี้ไม่ครบ</p>}
       {events.length > 0 && <div className="victory-highlights"><h3>เหตุการณ์ท้ายเกม</h3><ol>{events.filter(event => !['start', 'pass'].includes(event.kind)).slice(-3).map(event => <li key={event.id ?? event.sequence}>{event.outcome}</li>)}</ol></div>}
       <div className="victory-actions">
         {isAdmin ? <button type="button" className="action-choice victory-rematch" onClick={onAdminReset}><GameIcon kind="reset" />กลับล็อบบี้เพื่อเริ่มเกมใหม่</button>
           : <p className="victory-waiting"><GameIcon kind="clock" />รอเจ้าของห้องเริ่มเกมรอบใหม่</p>}
         <button type="button" className="utility-button victory-review" onClick={onClose}><GameIcon kind="book" />ดูผู้เล่นและประวัติ</button>
       </div>
-      <p className="victory-footnote">กด “ดูผลเกม” บนกระดานเพื่อเปิดผลอีกครั้ง</p>
+      <p className="victory-footnote">กด “ดูผลเกม” เพื่อเปิดอีกครั้ง</p>
     </div>
   </Modal>;
 }

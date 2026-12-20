@@ -288,9 +288,20 @@ test('members can leave safely and an inactive lobby is closed after 30 minutes'
 
   const { roomCode: idleRoom } = await createRoom('Idle', 'male', host.uid, host.db);
   assert.equal(await markIdleLobbyForCleanup(idleRoom, host.uid, Date.now(), host.db), false);
-  await updateDoc(doc(host.db, `rooms/${idleRoom}`), {
+  await assert.rejects(updateDoc(doc(host.db, `rooms/${idleRoom}`), {
     lastActivityAt: Timestamp.fromMillis(Date.now() - ROOM_IDLE_LIMIT_MS),
-  });
+  }));
+  // Backdate lastActivityAt via local Firestore emulator admin endpoint (never allowed for clients).
+  const staleIso = new Date(Date.now() - ROOM_IDLE_LIMIT_MS - 1000).toISOString();
+  const patchRes = await fetch(
+    `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/rooms/${idleRoom}?updateMask.fieldPaths=lastActivityAt`,
+    {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { lastActivityAt: { timestampValue: staleIso } } }),
+    },
+  );
+  assert.equal(patchRes.ok, true);
   assert.equal(await markIdleLobbyForCleanup(idleRoom, host.uid, Date.now(), host.db), true);
   assert.equal((await getDoc(doc(host.db, `roomInvites/${idleRoom}`))).exists(), false);
 });

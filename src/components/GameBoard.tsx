@@ -18,6 +18,7 @@ import type { PublicGameEvent } from '../core/gameEvents';
 import TableOverview from './TableOverview';
 import GameFeedback from './GameFeedback';
 import LoadingScreen from './LoadingScreen';
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from '../core/safeStorage';
 import '../styles/gameplay.css';
 
 const formatGameTime = (totalSeconds: number) => {
@@ -63,7 +64,7 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
       if (!active || invalidatedRoom.current === roomCode) return;
       invalidatedRoom.current = roomCode;
       active = false;
-      localStorage.removeItem('coup_current_room');
+      safeStorageRemove('local', 'coup_current_room');
       notify(ROOM_UNAVAILABLE_MESSAGE);
       onLeaveGame();
     };
@@ -92,7 +93,7 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
         setHistoryLog(previous => {
           if (previous[previous.length - 1]?.raw === data.actionLog) return previous;
           const elapsed = data.gameStartedAt ? Math.max(0, Math.floor((Date.now() - data.gameStartedAt) / 1000)) : 0;
-          return [...previous, { raw: data.actionLog, text: `[${formatGameTime(elapsed)}] ${data.actionLog}` }];
+          return [...previous, { raw: data.actionLog, text: `[${formatGameTime(elapsed)}] ${data.actionLog}` }].slice(-100);
         });
       }
     }, handleSnapshotError);
@@ -136,11 +137,11 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
   useEffect(() => {
     let active = true;
     const key = `coup_pending_${roomCode}_${user.token}`;
-    const commandId = sessionStorage.getItem(key);
+    const commandId = safeStorageGet('session', key);
     if (!commandId) return;
     commandBusy.current = true; setIsProcessing(true); setCommandStage('received'); setQueuedAt(Date.now());
     void waitForCommandResult(roomCode, commandId, user.token).catch(error => { if (active) notify(getCallableMessage(error)); }).finally(() => {
-      sessionStorage.removeItem(key);
+      safeStorageRemove('session', key);
       if (active) { commandBusy.current = false; setIsProcessing(false); setCommandStage(null); }
     });
     return () => { active = false; };
@@ -200,8 +201,8 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
     try {
       const contextualCommand = { ...command, ...(roomData?.roundId ? { expectedRoundId: roomData.roundId } : {}),
         ...(roomData?.turnNumber ? { expectedTurnNumber: roomData.turnNumber } : {}) };
-      const { commandId } = await submitGameCommand(roomCode, user.token, contextualCommand, db, id => sessionStorage.setItem(key, id));
-      sessionStorage.setItem(key, commandId);
+      const { commandId } = await submitGameCommand(roomCode, user.token, contextualCommand, db, id => safeStorageSet('session', key, id));
+      safeStorageSet('session', key, commandId);
       setCommandStage('received'); setQueuedAt(Date.now());
       await waitForCommandResult(roomCode, commandId, user.token);
       return true;
@@ -209,7 +210,7 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
       notify(getCallableMessage(error));
       return false;
     } finally {
-      sessionStorage.removeItem(key); commandBusy.current = false; setIsProcessing(false); setCommandStage(null);
+      safeStorageRemove('session', key); commandBusy.current = false; setIsProcessing(false); setCommandStage(null);
     }
   }, [roomCode, user.token, notify, roomData?.roundId, roomData?.turnNumber]);
 
@@ -260,15 +261,32 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
     } else if (gameState === 'game_over') setVictoryOpen(true);
   };
   const handleSurrender = async () => {
-    if (!await confirm('ต้องการยอมแพ้และออกจากเกมหรือไม่?')) return;
+    const isHostUser = roomData?.adminId === user.token;
+    const gameOngoing = gameState !== 'game_over';
+    if (isHostUser && gameOngoing && myPlayer?.isDead) {
+      notify('คุณยอมแพ้แล้ว · หน้านี้ต้องเปิดไว้จนกว่าเกมจะจบเพื่อให้ผู้เล่นอื่นเล่นต่อได้ (หรือกด “ยุติเกม” เพื่อกลับล็อบบี้)');
+      return;
+    }
+    const othersAlive = alivePlayers.filter(player => player.id !== user.token).length;
+    const hostKeepsRoomOpen = isHostUser && gameOngoing && othersAlive > 1;
+    const prompt = hostKeepsRoomOpen
+      ? 'คุณเป็นเจ้าของห้อง หากยอมแพ้ระบบจะยังเปิดหน้ากระดานนี้ไว้เพื่อดำเนินเกมให้ผู้เล่นที่เหลือจนจบ ต้องการยอมแพ้หรือไม่?'
+      : 'ต้องการยอมแพ้และออกจากเกมหรือไม่?';
+    if (!await confirm(prompt)) return;
     if (await runCommand({ type: 'surrender' })) {
-      localStorage.removeItem('coup_current_room');
+      if (isHostUser && gameOngoing) {
+        if (hostKeepsRoomOpen) notify('คุณยอมแพ้แล้ว · กรุณาเปิดหน้านี้ไว้จนกว่าเกมจะจบเพื่อให้ผู้เล่นที่เหลือเล่นต่อได้');
+        return;
+      }
+      safeStorageRemove('local', 'coup_current_room');
       onLeaveGame();
     }
   };
 
   if (!roomData || !myPlayer) return <LoadingScreen message="กำลังโหลดข้อมูลห้อง" />;
   const roomForUi: RoomData = { ...roomData, drawnCards: undefined, exchangeOptions };
+  const winnerName = (roomData.winner ? players.find(player => player.id === roomData.winner)?.name : undefined) ?? alivePlayers[0]?.name ?? '';
+  const hostEliminatedMustStay = roomData.adminId === user.token && gameState !== 'game_over' && !!myPlayer.isDead;
   const canRespond = !myPlayer.isDead && waitingForMe;
   const hostSeenAt = timestampMillis(roomData.hostSeenAt);
   const waitingHost = commandStage === 'received' && wallNow - queuedAt >= 5000;
@@ -283,13 +301,13 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
     <div className="gameboard-bg game-shell">
       {turnNoticeOpen && myActionTurn && <aside className="turn-notice" role="status" aria-live="polite">
         <GameIcon kind="clock" />
-        <div><strong>ถึงตาคุณแล้ว</strong><span>เลือกแอคชั่นเพื่อดำเนินเกมต่อ</span></div>
+        <div><strong>ถึงตาคุณแล้ว</strong></div>
         <button className="button-secondary" onClick={() => { setActiveMobileTab('actions'); setTurnNoticeOpen(false); }}>เลือกแอคชั่น</button>
         <button className="turn-notice-close" aria-label="ปิดแจ้งเตือนถึงตาคุณ" onClick={() => setTurnNoticeOpen(false)}>×</button>
       </aside>}
 
       <header className="game-header">
-        <div className="game-brand"><h1>COUP</h1><span>The Secret Council</span></div>
+        <div className="game-brand"><h1>COUP</h1></div>
         <div className="game-header-info">
           <div className="game-room-label"><span>ห้อง</span><strong className="game-room-code">{roomCode}</strong></div>
           <div className="game-header-stats">
@@ -301,7 +319,9 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
           <GameFeedback events={events} roundId={roomData.roundId} live={online && !fromCache && eventsConfirmed} myTurn={myActionTurn} />
           <button aria-label="เปิดกติกา" className="game-rules-button" onClick={onShowRules}><GameIcon kind="book" /><span>กติกา</span></button>
           {roomData.adminId === user.token && <button aria-label="ยุติเกม" disabled={isProcessing} onClick={handleAdminReset}><GameIcon kind="reset" /><span>ยุติเกม</span></button>}
-          <button aria-label="ออกจากเกม" disabled={isProcessing} onClick={handleSurrender}><GameIcon kind="exit" /><span>ออก</span></button>
+          <button aria-label={hostEliminatedMustStay ? 'ต้องเปิดหน้านี้ไว้จนกว่าเกมจะจบ' : 'ออกจากเกม'}
+            title={hostEliminatedMustStay ? 'คุณเป็นเจ้าของห้อง ต้องเปิดหน้านี้ไว้จนกว่าเกมจะจบ' : undefined}
+            disabled={isProcessing || hostEliminatedMustStay} onClick={handleSurrender}><GameIcon kind="exit" /><span>{hostEliminatedMustStay ? 'ดูแลห้อง' : 'ออก'}</span></button>
         </nav>
       </header>
 
@@ -319,7 +339,7 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
         <span className="connection-dot" aria-hidden="true" />{connectionMessage}
       </div>}
       {gameState === 'game_over' && <div className="event-banner mx-3 mt-2">
-        <span>จบเกม · ผู้ชนะ {alivePlayers[0]?.name}</span>
+        <span>จบเกม · ผู้ชนะ {winnerName}</span>
         <button className="utility-button" onClick={() => setVictoryOpen(true)}>ดูผลเกม</button>
       </div>}
       <div className="game-workspace">
@@ -341,7 +361,7 @@ export default function GameBoard({ roomCode, user, onLeaveGame, onShowRules, op
           <ActionLog historyLog={historyLog} events={events} players={players} error={historyError} gameState={gameState} alivePlayers={alivePlayers} roomData={roomForUi} />
         </div>
       </div>
-      {gameState === 'game_over' && victoryOpen && <VictoryScreen events={events} room={roomData} winnerName={alivePlayers[0]?.name} isAdmin={roomData.adminId === user.token} onAdminReset={handleAdminReset} onClose={() => setVictoryOpen(false)} />}
+      {gameState === 'game_over' && victoryOpen && <VictoryScreen events={events} room={roomData} winnerName={winnerName} isAdmin={roomData.adminId === user.token} onAdminReset={handleAdminReset} onClose={() => setVictoryOpen(false)} />}
     </div>
   );
 }

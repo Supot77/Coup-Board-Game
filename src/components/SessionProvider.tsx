@@ -14,6 +14,8 @@ import {
   type SessionClockState,
 } from '../core/sessionClock';
 import type { User } from '../types';
+import { normalizeDisplayName } from '../core/playerName';
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from '../core/safeStorage';
 
 interface SessionStatusResponse {
   active: boolean;
@@ -37,7 +39,7 @@ const sessionKey = (uid: string) => `coup_session_${uid}`;
 
 function readSession(uid: string): SessionStatusResponse {
   try {
-    const raw = localStorage.getItem(sessionKey(uid));
+    const raw = safeStorageGet('local', sessionKey(uid));
     if (!raw) return { active: false, expiresAt: 0, idleExempt: false, displayName: '' };
     const record = JSON.parse(raw) as Partial<SessionStatusResponse>;
     const restored = restoreStoredSessionRecord(record, Date.now());
@@ -54,7 +56,7 @@ function readSession(uid: string): SessionStatusResponse {
 
 function saveSession(uid: string, displayName: string, expiresAt: number, active = true) {
   const record = active ? createStoredSessionRecord(displayName, expiresAt - 30 * 60 * 1000) : { active, displayName, expiresAt };
-  localStorage.setItem(sessionKey(uid), JSON.stringify(record));
+  safeStorageSet('local', sessionKey(uid), JSON.stringify(record));
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -76,7 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setIsSessionActive(status.active);
     clockRef.current = restoreSessionClock(Date.now(), status.expiresAt, status.idleExempt);
     warningShown.current = false;
-    if (status.active && status.displayName) localStorage.setItem('coup_player_name', status.displayName);
+    if (status.active && status.displayName) safeStorageSet('local', 'coup_player_name', status.displayName);
   }, []);
 
   useEffect(() => {
@@ -107,12 +109,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [applySession]);
 
   const beginSession = useCallback(async (displayName: string): Promise<User> => {
-    const name = displayName.trim().replace(/\s+/g, ' ').slice(0, 24);
+    const name = normalizeDisplayName(displayName);
     if (!name) throw new Error('กรุณากรอกชื่อผู้เล่นก่อนเริ่มเล่น');
     const firebaseUser = auth.currentUser ?? (await signInAnonymously(auth)).user;
     const expiresAt = Date.now() + 30 * 60 * 1000;
     saveSession(firebaseUser.uid, name, expiresAt);
-    localStorage.setItem('coup_player_name', name);
+    safeStorageSet('local', 'coup_player_name', name);
     displayNameRef.current = name;
     applySession(firebaseUser, { active: true, expiresAt, idleExempt: false, displayName: name });
     return { token: firebaseUser.uid, name };
@@ -171,11 +173,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const user = auth.currentUser;
     if (user) {
-      localStorage.removeItem(sessionKey(user.uid));
+      safeStorageRemove('local', sessionKey(user.uid));
       await signOut(auth);
     }
     // Keep the last successful display name for the next login form.
-    localStorage.removeItem('coup_current_room');
+    safeStorageRemove('local', 'coup_current_room');
     activeRef.current = false;
     setIsSessionActive(false);
   }, []);

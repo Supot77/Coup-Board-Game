@@ -162,6 +162,8 @@ const base = process.env.UI_TEST_BASE || 'http://127.0.0.1:5197/tests/ui/index.h
 
   await open();
   await page.getByRole('navigation', { name: 'เมนูเกม' }).getByRole('button', { name: 'แอคชั่น' }).click();
+  assert.equal(await page.locator('.hand-guide').getAttribute('open'), null, 'hand guide starts collapsed');
+  await page.locator('.hand-guide summary').click();
   assert.equal(await page.locator('.hand-guide li').count(), 2);
   await page.screenshot({ path: path.join(output, 'hand-guide-390.png') });
   await page.evaluate(() => {

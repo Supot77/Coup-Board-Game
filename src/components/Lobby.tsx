@@ -9,6 +9,7 @@ import { isRoomAccessLost, ROOM_UNAVAILABLE_MESSAGE } from '../core/roomAccess';
 import { getResponseTimeoutSeconds, RESPONSE_TIMEOUT_OPTIONS } from '../core/responseTiming';
 import AvatarPicker from './AvatarPicker';
 import CouncilTable from './CouncilTable';
+import { safeStorageGet, safeStorageRemove, safeStorageSet } from '../core/safeStorage';
 
 interface LobbyProps {
   user: User;
@@ -21,10 +22,10 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
   const { notify, confirm } = useDialog();
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [avatarId, setAvatarId] = useState<PlayerAvatarId | null>(() => {
-    const saved = localStorage.getItem('coup_avatar_id');
+    const saved = safeStorageGet('local', 'coup_avatar_id');
     return saved === 'male' || saved === 'female' ? saved : null;
   });
-  const [currentRoom, setCurrentRoom] = useState<string | null>(localStorage.getItem('coup_current_room') || null);
+  const [currentRoom, setCurrentRoom] = useState<string | null>(safeStorageGet('local', 'coup_current_room') || null);
   const [players, setPlayers] = useState<Player[]>([]);
   const [ownerUid, setOwnerUid] = useState('');
   const [roomStatus, setRoomStatus] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
 
   const clearCurrentRoom = useCallback(() => {
     leavingRoom.current = false;
-    localStorage.removeItem('coup_current_room');
+    safeStorageRemove('local', 'coup_current_room');
     setCurrentRoom(null);
     setPlayers([]);
     setOwnerUid('');
@@ -106,7 +107,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
 
   const handleAvatarChange = (value: PlayerAvatarId) => {
     setAvatarId(value);
-    localStorage.setItem('coup_avatar_id', value);
+    safeStorageSet('local', 'coup_avatar_id', value);
   };
 
   const handleCreateRoom = async () => {
@@ -114,7 +115,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
     setIsProcessing(true);
     try {
       const { roomCode } = await createRoom(user.name, avatarId, user.token);
-      localStorage.setItem('coup_current_room', roomCode);
+      safeStorageSet('local', 'coup_current_room', roomCode);
       setCurrentRoom(roomCode);
     } catch (error) { notify(getCallableMessage(error)); }
     finally { setIsProcessing(false); }
@@ -127,7 +128,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
     setIsProcessing(true);
     try {
       await joinRoom(code, user.name, avatarId, user.token);
-      localStorage.setItem('coup_current_room', code);
+      safeStorageSet('local', 'coup_current_room', code);
       setCurrentRoom(code);
     } catch (error) { notify(getCallableMessage(error)); }
     finally { setIsProcessing(false); }
@@ -179,12 +180,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
 
   const handleCopyCode = async () => {
     if (!currentRoom) return;
-    try {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(currentRoom);
-      else throw new Error('Clipboard API unavailable');
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
+    const copySync = () => {
       const field = document.createElement('textarea');
       field.value = currentRoom;
       field.setAttribute('readonly', '');
@@ -194,10 +190,23 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
       field.select();
       const copiedToClipboard = document.execCommand('copy');
       field.remove();
-      if (copiedToClipboard) {
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
-      } else notify(`คัดลอกรหัสห้องไม่สำเร็จ: ${currentRoom}`);
+      return copiedToClipboard;
+    };
+    const markCopied = () => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    };
+    if (!navigator.clipboard?.writeText) {
+      if (copySync()) markCopied();
+      else notify(`คัดลอกรหัสห้องไม่สำเร็จ: ${currentRoom}`);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(currentRoom);
+      markCopied();
+    } catch {
+      if (copySync()) markCopied();
+      else notify(`คัดลอกรหัสห้องไม่สำเร็จ: ${currentRoom}`);
     }
   };
 
@@ -221,7 +230,6 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
         <header className="room-heading lobby-room-header">
           <div>
             <h1>โต๊ะสภาลับ</h1>
-            <p className="lobby-room-subtitle">สภาลับ · ห้องรอผู้เล่น</p>
           </div>
           <div className="room-code-panel">
             <span>รหัสห้อง</span>
@@ -245,12 +253,12 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
 
             <div className="room-time-settings" role="group" aria-label="ตั้งค่าเวลาตอบโต้">
               <label id="response-time-label" htmlFor={isAdmin ? 'response-time' : undefined}>เวลาตอบโต้</label>
-              <p>สำหรับยอมผ่าน จับโกหก และบล็อก · หมดเวลาเท่ากับยอมผ่าน</p>
+              <p>หมดเวลา = ยอมผ่าน</p>
               {isAdmin ? <select id="response-time" value={responseTimeoutSeconds}
                 disabled={isProcessing || roomStatus !== 'lobby'}
                 onChange={event => void handleTimeoutChange(Number(event.target.value))}>
                 {RESPONSE_TIMEOUT_OPTIONS.map(seconds => <option key={seconds} value={seconds}>{seconds} วินาที</option>)}
-              </select> : <strong>{responseTimeoutSeconds} วินาที <small>เจ้าของห้องเป็นผู้ตั้ง</small></strong>}
+              </select> : <strong>{responseTimeoutSeconds} วินาที <small>ตั้งโดยเจ้าของห้อง</small></strong>}
             </div>
           </div>
 
@@ -268,7 +276,7 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
             </div>} />
 
           <p className="room-privacy-note">
-            ระบบตรวจและดำเนินเกมบนอุปกรณ์เจ้าของห้อง เขาจึงอาจเห็นหรือแก้ข้อมูลไพ่ได้ ควรเล่นกับคนที่ไว้ใจ
+            ระบบรันบนเครื่องเจ้าของห้อง จึงอาจเห็นข้อมูลไพ่ได้ — ควรเล่นกับคนที่ไว้ใจ
           </p>
         </section>
       </main>
@@ -286,18 +294,17 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
       </header>
       <section className="lobby-card lobby-card-entry">
         <header className="entry-heading">
-          <h1>เลือกเข้าสู่สภา</h1>
-          <p>สร้างห้องแล้วชวนเพื่อน หรือเข้าร่วมด้วยรหัสที่ได้รับ</p>
+          <h1>เข้าสู่สภา</h1>
         </header>
-        <div className="council-identity"><div className="council-player"><span>ผู้เล่น</span><strong>{user.name}</strong><small>เลือกตัวละครที่จะใช้ในห้อง</small></div>
+        <div className="council-identity"><div className="council-player"><span>ผู้เล่น</span><strong>{user.name}</strong></div>
         <AvatarPicker value={avatarId} onChange={handleAvatarChange} />
         </div>
         <div className="lobby-entry-actions">
           <section className="room-route room-route-create" aria-labelledby="create-room-title">
             <div className="route-art route-art-council" aria-hidden="true" />
             <h2 id="create-room-title">สร้างห้องใหม่</h2>
-            <p className="route-description">เปิดโต๊ะสภาลับ แล้วส่งรหัสห้องให้เพื่อน<br />เริ่มเกมได้เมื่อมีผู้เล่น 2 ถึง 6 คนพร้อมเล่น</p>
-            <div className="route-bottom"><p className="route-detail">คุณจะเป็นเจ้าของห้อง</p>
+            <p className="route-description">เปิดห้อง 2–6 คน แล้วส่งรหัสให้เพื่อน</p>
+            <div className="route-bottom">
           <button type="button" className="button-primary" disabled={isProcessing || !avatarId} onClick={() => void handleCreateRoom()}>
             {isProcessing ? 'กำลังดำเนินการ…' : 'สร้างห้องใหม่'}
           </button>
@@ -306,10 +313,10 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
           <section className="room-route room-route-join" aria-labelledby="join-room-title">
             <div className="route-art route-art-city" aria-hidden="true" />
             <h2 id="join-room-title">เข้าร่วมด้วยรหัส</h2>
-            <p className="route-description">รับรหัสจากเจ้าของห้อง<br />แล้วกรอกด้านล่างเพื่อเข้าร่วมโต๊ะเดียวกัน</p>
+            <p className="route-description">กรอกรหัส 8 ตัวอักษรจากเจ้าของห้อง</p>
           <div className="join-room-form">
             <label htmlFor="room-code">เข้าร่วมด้วยรหัสห้อง 8 ตัวอักษร</label>
-            <input id="room-code" className="room-code-input" type="text" placeholder="เช่น ABCDEFGH" maxLength={8} value={roomCodeInput}
+            <input id="room-code" className="room-code-input" type="text" placeholder="ABCDEFGH" maxLength={8} value={roomCodeInput}
               autoCapitalize="characters" autoComplete="off" spellCheck={false}
               onChange={event => setRoomCodeInput(event.target.value.replace(/[^a-hj-np-z]/gi, '').toUpperCase())}
               onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void handleJoinRoom(); } }} />
@@ -318,13 +325,9 @@ export default function Lobby({ user, onLogout, onGameStart, onShowRules }: Lobb
           </div>
           </section>
         </div>
-        {!avatarId && <p className="route-selection-note" role="status">เลือกตัวละครด้านบนก่อนสร้างห้องหรือเข้าร่วม</p>}
-        <div className="entry-footer-actions">
-          <span>ผู้เล่น 2 ถึง 6 คน · ทุกคนต้องกดพร้อมก่อนเริ่ม</span>
-        </div>
-        <details className="council-room-note"><summary>ห้องที่ไม่มีการใช้งานจะปิดเมื่อใด?</summary><p className="lobby-maintenance-note">ล็อบบี้ที่ไม่มีการจัดการครบ 30 นาทีจะปิดเมื่อมีสมาชิกเปิดหน้าเว็บอยู่ หากทุกคนปิดหน้า ระบบจะตรวจเมื่อมีสมาชิกกลับมา</p></details>
+        {!avatarId && <p className="route-selection-note" role="status">เลือกตัวละครก่อนเข้าห้อง</p>}
+        <details className="council-room-note"><summary>ล็อบบี้ปิดอัตโนมัติเมื่อไร?</summary><p className="lobby-maintenance-note">ปิดเมื่อไม่มีการจัดการครบ 30 นาที (ตรวจขณะมีคนเปิดหน้าห้อง)</p></details>
       </section>
-      <footer className="council-entry-footer">ซ่อนไพ่ อ่านใจ ชิงอำนาจ</footer>
     </main>
   );
 }

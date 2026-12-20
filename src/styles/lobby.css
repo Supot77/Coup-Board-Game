@@ -970,7 +970,7 @@
 .council-ready-control {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--space-3);
   max-width: 760px;
   width: 100%;
@@ -992,7 +992,7 @@
 .lobby-ready-actions {
   display: flex;
   align-items: center;
-  justify-content: end;
+  justify-content: center;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
@@ -1008,7 +1008,7 @@
 
 .lobby-ready-actions .start-disabled-reason {
   flex-basis: 100%;
-  text-align: right;
+  text-align: center;
   color: var(--sc-night-ink-soft);
   font-size: 12px;
 }

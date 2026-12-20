@@ -17,6 +17,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/rooms/$(roomCode)/players/$(uid);
     }
 
+    function privatePlayerPath(roomCode, uid) {
+      return /databases/$(database)/documents/rooms/$(roomCode)/privatePlayers/$(uid);
+    }
+
     function cleanupHasStarted(data) {
       return data.keys().hasAny(['cleanupStarted']) && data.cleanupStarted == true;
     }
@@ -71,6 +75,8 @@ service cloud.firestore {
     function idleLobby(roomCode) {
       return schemaThreeRoom(roomCode)
         && get(roomPath(roomCode)).data.status == 'lobby'
+        && get(roomPath(roomCode)).data.keys().hasAny(['lastActivityAt'])
+        && get(roomPath(roomCode)).data.lastActivityAt is timestamp
         && get(roomPath(roomCode)).data.lastActivityAt <= request.time - duration.value(30, 'm');
     }
 
@@ -107,6 +113,7 @@ service cloud.firestore {
         && getAfter(roomPath(roomCode)).data.status == 'lobby'
         && cleanupHasNotStarted(getAfter(roomPath(roomCode)).data)
         && existsAfter(playerPath(roomCode, request.auth.uid))
+        && existsAfter(privatePlayerPath(roomCode, request.auth.uid))
         && !exists(playerPath(roomCode, request.auth.uid));
     }
 
@@ -123,21 +130,75 @@ service cloud.firestore {
         || (data.responseTimeoutSeconds is int && data.responseTimeoutSeconds in [15, 30, 45, 60]);
     }
 
+    function validActivityTimestampUpdate(newData, oldData) {
+      let changed = newData.diff(oldData).affectedKeys();
+      return (!changed.hasAny(['lastActivityAt'])
+          || (newData.keys().hasAny(['lastActivityAt']) && newData.lastActivityAt == request.time))
+        && (!changed.hasAny(['expiresAt'])
+          || (newData.keys().hasAny(['expiresAt']) && newData.expiresAt is timestamp));
+    }
+
+    function validInviteUpdate(newData, oldData) {
+      return newData.keys().hasOnly(['schemaVersion', 'status', 'playerCount'])
+        && newData.schemaVersion == oldData.schemaVersion;
+    }
+
+    function validCommandPayload(payload) {
+      let commonValid = (!payload.keys().hasAny(['expectedRoundId'])
+            || (payload.expectedRoundId is string && payload.expectedRoundId.size() <= 200))
+        && (!payload.keys().hasAny(['expectedTurnNumber'])
+            || (payload.expectedTurnNumber is int && payload.expectedTurnNumber >= 0 && payload.expectedTurnNumber <= 10000));
+      return payload.keys().hasAny(['type'])
+        && commonValid
+        && ((payload.type == 'action'
+            && payload.keys().hasOnly(['type', 'actionName', 'targetId', 'expectedRoundId', 'expectedTurnNumber'])
+            && payload.keys().hasAny(['actionName'])
+            && payload.actionName in ['Income', 'ForeignAid', 'Coup', 'Tax', 'Assassinate', 'Steal', 'Exchange']
+            && (!payload.keys().hasAny(['targetId'])
+              || (payload.targetId is string && payload.targetId.size() > 0 && payload.targetId.size() <= 128)))
+          || (payload.type == 'respond'
+            && payload.keys().hasOnly(['type', 'response', 'character', 'responseWindowId', 'expectedRoundId', 'expectedTurnNumber'])
+            && payload.keys().hasAny(['response'])
+            && payload.response in ['pass', 'challenge', 'block']
+            && (!payload.keys().hasAny(['character'])
+              || payload.character in ['Duke', 'Assassin', 'Captain', 'Ambassador', 'Contessa'])
+            && (!payload.keys().hasAny(['responseWindowId'])
+              || (payload.responseWindowId is string && payload.responseWindowId.size() > 0 && payload.responseWindowId.size() <= 200)))
+          || (payload.type == 'expireResponses'
+            && payload.keys().hasOnly(['type', 'responseWindowId', 'expectedRoundId', 'expectedTurnNumber'])
+            && payload.keys().hasAny(['responseWindowId'])
+            && payload.responseWindowId is string && payload.responseWindowId.size() > 0 && payload.responseWindowId.size() <= 200)
+          || (payload.type == 'discard'
+            && payload.keys().hasOnly(['type', 'cardIndex', 'expectedRoundId', 'expectedTurnNumber'])
+            && payload.keys().hasAny(['cardIndex'])
+            && payload.cardIndex is int && payload.cardIndex >= 0 && payload.cardIndex <= 3)
+          || (payload.type == 'exchange'
+            && payload.keys().hasOnly(['type', 'cardIndexes', 'expectedRoundId', 'expectedTurnNumber'])
+            && payload.keys().hasAny(['cardIndexes'])
+            && payload.cardIndexes is list && payload.cardIndexes.size() >= 1 && payload.cardIndexes.size() <= 4)
+          || (payload.type == 'surrender'
+            && payload.keys().hasOnly(['type', 'expectedRoundId', 'expectedTurnNumber'])));
+    }
+
     function validCommand(data) {
       return data.keys().hasOnly(['actorUid', 'payload', 'createdAt'])
         && data.actorUid == request.auth.uid
         && data.createdAt == request.time
         && data.payload is map
-        && data.payload.type in ['action', 'respond', 'discard', 'exchange', 'surrender', 'expireResponses'];
+        && validCommandPayload(data.payload);
     }
 
     function validCoinChange(data) {
       return data is map && data.keys().hasOnly(['playerId', 'playerName', 'before', 'after'])
-        && data.playerId is string && data.playerName is string && data.before is int && data.after is int;
+        && data.playerId is string && data.playerId.size() <= 200
+        && data.playerName is string && data.playerName.size() <= 200
+        && data.before is int && data.after is int;
     }
     function validInfluenceChange(data) {
       return data is map && data.keys().hasOnly(['playerId', 'playerName', 'before', 'after', 'revealed'])
-        && data.playerId is string && data.playerName is string && data.before is int && data.after is int
+        && data.playerId is string && data.playerId.size() <= 200
+        && data.playerName is string && data.playerName.size() <= 200
+        && data.before is int && data.after is int
         && data.revealed is list && data.revealed.size() <= 2
         && data.revealed.hasOnly(['Duke', 'Assassin', 'Captain', 'Ambassador', 'Contessa']);
     }
@@ -158,40 +219,50 @@ service cloud.firestore {
         && request.resource.data.status == 'lobby'
         && request.resource.data.playerCount == 1;
 
-      allow update: if signedIn() && (
-        (isHost(roomCode)
-          && cleanupHasNotStarted(get(roomPath(roomCode)).data)
-          && request.resource.data.schemaVersion == resource.data.schemaVersion
-          && request.resource.data.playerCount == resource.data.playerCount
-          && request.resource.data.status in ['lobby', 'playing'])
-        || (resource.data.status == 'lobby'
-          && request.resource.data.status == 'lobby'
-          && request.resource.data.playerCount == resource.data.playerCount + 1
-          && request.resource.data.playerCount <= 6
-          && existsAfter(playerPath(roomCode, request.auth.uid))
-          && !exists(playerPath(roomCode, request.auth.uid)))
-        || (isHost(roomCode)
-          && cleanupHasNotStarted(get(roomPath(roomCode)).data)
-          && resource.data.status == 'lobby'
-          && request.resource.data.status == 'lobby'
-          && request.resource.data.playerCount == resource.data.playerCount - 1)
-        || (roomMember(roomCode)
-          && resource.data.status == 'lobby'
-          && cleanupHasNotStarted(get(roomPath(roomCode)).data)
-          && request.resource.data.status == resource.data.status
-          && request.resource.data.playerCount == resource.data.playerCount - 1
-          && !existsAfter(playerPath(roomCode, request.auth.uid)))
-        || (roomMember(roomCode)
-          && idleLobby(roomCode)
-          && request.resource.data.status == 'closed'
-          && request.resource.data.playerCount == resource.data.playerCount)
-        || (isHost(roomCode)
-          && request.resource.data.status == 'closed'
-          && request.resource.data.playerCount == 0
-          && cleanupHasStarted(getAfter(roomPath(roomCode)).data))
-      );
+      allow update: if signedIn()
+        && validInviteUpdate(request.resource.data, resource.data)
+        && (
+          (isHost(roomCode)
+            && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+            && request.resource.data.playerCount == resource.data.playerCount
+            && request.resource.data.status in ['lobby', 'playing']
+            && request.resource.data.status == getAfter(roomPath(roomCode)).data.status)
+          || (resource.data.status == 'lobby'
+            && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+            && request.resource.data.status == 'lobby'
+            && request.resource.data.playerCount == resource.data.playerCount + 1
+            && request.resource.data.playerCount <= 6
+            && existsAfter(playerPath(roomCode, request.auth.uid))
+            && existsAfter(privatePlayerPath(roomCode, request.auth.uid))
+            && !exists(playerPath(roomCode, request.auth.uid)))
+          || (isHost(roomCode)
+            && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+            && resource.data.status == 'lobby'
+            && resource.data.playerCount > 1
+            && request.resource.data.status == 'lobby'
+            && request.resource.data.playerCount == resource.data.playerCount - 1)
+          || (roomMember(roomCode)
+            && resource.data.status == 'lobby'
+            && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+            && request.resource.data.status == resource.data.status
+            && request.resource.data.playerCount == resource.data.playerCount - 1
+            && !existsAfter(playerPath(roomCode, request.auth.uid)))
+          || (roomMember(roomCode)
+            && idleLobby(roomCode)
+            && request.resource.data.status == 'closed'
+            && request.resource.data.playerCount == resource.data.playerCount
+            && cleanupHasStarted(getAfter(roomPath(roomCode)).data))
+          || (isHost(roomCode)
+            && get(roomPath(roomCode)).data.status == 'lobby'
+            && request.resource.data.status == 'closed'
+            && request.resource.data.playerCount == 0
+            && cleanupHasStarted(getAfter(roomPath(roomCode)).data))
+        );
 
-      allow delete: if isHost(roomCode) || canClean(roomCode);
+      allow delete: if (isHost(roomCode)
+          && get(roomPath(roomCode)).data.status == 'lobby'
+          && cleanupHasStarted(get(roomPath(roomCode)).data))
+        || canClean(roomCode);
     }
 
     match /rooms/{roomCode} {
@@ -200,16 +271,22 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && roomCode.matches('^[A-HJ-NP-Z]{8}$')
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'status', 'gameState', 'adminId', 'cleanupStarted', 'responseTimeoutSeconds', 'deckCount', 'createdAt', 'lastActivityAt', 'expiresAt', 'turnOrder', 'currentTurnIndex', 'pendingAction', 'passVotes', 'actionLog'])
         && request.resource.data.schemaVersion == 3
         && request.resource.data.status == 'lobby'
         && request.resource.data.adminId == request.auth.uid
+        && (!request.resource.data.keys().hasAny(['cleanupStarted'])
+          || request.resource.data.cleanupStarted == false)
         && validResponseTimeout(request.resource.data)
+        && (!request.resource.data.keys().hasAny(['expiresAt'])
+          || request.resource.data.expiresAt is timestamp)
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastActivityAt == request.time
         && existsAfter(invitePath(roomCode))
         && existsAfter(playerPath(roomCode, request.auth.uid));
 
       allow update: if validResponseTimeout(request.resource.data)
+        && validActivityTimestampUpdate(request.resource.data, resource.data)
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['responseTimeoutSeconds'])
           || (isHost(roomCode) && resource.data.status == 'lobby'
             && request.resource.data.status == 'lobby' && cleanupHasNotStarted(resource.data)))
@@ -227,6 +304,7 @@ service cloud.firestore {
           && resource.data.status == 'lobby'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastActivityAt', 'expiresAt']))
         || (joiningCaller(roomCode)
+          && cleanupHasNotStarted(resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastActivityAt', 'expiresAt']))
         || (isHost(roomCode)
           && resource.data.status == 'lobby'
@@ -256,8 +334,16 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isReady']));
         allow delete: if canClean(roomCode)
           || (roomMember(roomCode) && playerUid == request.auth.uid
-            && get(roomPath(roomCode)).data.status == 'lobby')
-          || (isHost(roomCode) && get(roomPath(roomCode)).data.status == 'lobby');
+            && get(roomPath(roomCode)).data.status == 'lobby'
+            && (playerUid != get(roomPath(roomCode)).data.adminId
+              || getAfter(roomPath(roomCode)).data.adminId != request.auth.uid)
+            && getAfter(invitePath(roomCode)).data.playerCount == get(invitePath(roomCode)).data.playerCount - 1
+            && !existsAfter(privatePlayerPath(roomCode, playerUid)))
+          || (isHost(roomCode)
+            && playerUid != request.auth.uid
+            && get(roomPath(roomCode)).data.status == 'lobby'
+            && getAfter(invitePath(roomCode)).data.playerCount == get(invitePath(roomCode)).data.playerCount - 1
+            && !existsAfter(privatePlayerPath(roomCode, playerUid)));
       }
 
       match /privatePlayers/{playerUid} {
@@ -269,20 +355,33 @@ service cloud.firestore {
         allow create: if signedIn() && playerUid == request.auth.uid
           && isEmptyPrivateHand(request.resource.data)
           && (roomCreatedByCaller(roomCode) || joiningCaller(roomCode));
-        allow update: if isHost(roomCode) && cleanupHasNotStarted(get(roomPath(roomCode)).data);
+        allow update: if isHost(roomCode)
+          && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+          && request.resource.data.keys().hasOnly(['cards', 'exchangeOptions'])
+          && request.resource.data.cards is list && request.resource.data.cards.size() <= 4
+          && request.resource.data.exchangeOptions is list && request.resource.data.exchangeOptions.size() <= 6;
         allow delete: if canClean(roomCode)
           || (roomMember(roomCode) && playerUid == request.auth.uid
-            && get(roomPath(roomCode)).data.status == 'lobby')
-          || (isHost(roomCode) && get(roomPath(roomCode)).data.status == 'lobby');
+            && get(roomPath(roomCode)).data.status == 'lobby'
+            && !existsAfter(playerPath(roomCode, playerUid)))
+          || (isHost(roomCode) && get(roomPath(roomCode)).data.status == 'lobby'
+            && !existsAfter(playerPath(roomCode, playerUid)));
       }
 
-      match /internal/{document=**} {
-        allow read: if isHost(roomCode) || canClean(roomCode);
-        allow create: if (isHost(roomCode)
-          && cleanupHasNotStarted(get(roomPath(roomCode)).data))
-          || roomCreatedByCaller(roomCode);
-          allow update: if isHost(roomCode) && cleanupHasNotStarted(get(roomPath(roomCode)).data);
-        allow delete: if isHost(roomCode) || canClean(roomCode);
+      match /internal/{docId} {
+        allow read, delete: if isHost(roomCode) || canClean(roomCode);
+        allow create: if docId == 'state'
+          && request.resource.data.keys().hasOnly(['deck'])
+          && request.resource.data.deck is list
+          && request.resource.data.deck.size() <= 15
+          && ((isHost(roomCode) && cleanupHasNotStarted(get(roomPath(roomCode)).data))
+            || roomCreatedByCaller(roomCode));
+        allow update: if docId == 'state'
+          && isHost(roomCode)
+          && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+          && request.resource.data.keys().hasOnly(['deck'])
+          && request.resource.data.deck is list
+          && request.resource.data.deck.size() <= 15;
       }
 
       match /commands/{commandId} {
@@ -290,9 +389,12 @@ service cloud.firestore {
           || (roomMember(roomCode) && resource.data.actorUid == request.auth.uid);
         allow list: if isHost(roomCode) || canClean(roomCode);
         allow create: if roomMember(roomCode)
+          && commandId.size() > 0 && commandId.size() <= 128
           && get(roomPath(roomCode)).data.status == 'playing'
-            && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+          && cleanupHasNotStarted(get(roomPath(roomCode)).data)
           && validCommand(request.resource.data)
+          && (get(playerPath(roomCode, request.auth.uid)).data.isDead == false
+            || (isHost(roomCode) && request.resource.data.payload.type == 'expireResponses'))
           && (request.resource.data.payload.type != 'expireResponses'
             || (isHost(roomCode) && request.resource.data.payload.responseWindowId is string));
         allow update: if false;
@@ -311,11 +413,12 @@ service cloud.firestore {
           ));
         allow list: if isHost(roomCode) || canClean(roomCode);
         allow create: if isHost(roomCode)
-            && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+          && cleanupHasNotStarted(get(roomPath(roomCode)).data)
+          && exists(/databases/$(database)/documents/rooms/$(roomCode)/commands/$(commandId))
           && request.resource.data.keys().hasOnly(['actorUid', 'ok', 'message', 'completedAt'])
           && request.resource.data.actorUid == get(/databases/$(database)/documents/rooms/$(roomCode)/commands/$(commandId)).data.actorUid
           && request.resource.data.ok is bool
-          && request.resource.data.message is string
+          && request.resource.data.message is string && request.resource.data.message.size() <= 500
           && request.resource.data.completedAt == request.time;
         allow update: if false;
         allow delete: if isHost(roomCode) || canClean(roomCode);
@@ -328,16 +431,21 @@ service cloud.firestore {
             'actorId', 'actorName', 'sourceId', 'targetId', 'targetName', 'actionName', 'claimedRole',
             'challengeSucceeded', 'outcome', 'at', 'coinChanges', 'influenceChanges'])
           && request.resource.data.roundId == getAfter(roomPath(roomCode)).data.roundId
-          && request.resource.data.roundId is string
+          && request.resource.data.roundId is string && request.resource.data.roundId.size() <= 200
           && request.resource.data.sequence == getAfter(roomPath(roomCode)).data.eventSequence
+          && ((!get(roomPath(roomCode)).data.keys().hasAny(['eventSequence'])
+              && request.resource.data.sequence == 1)
+            || (get(roomPath(roomCode)).data.keys().hasAny(['eventSequence'])
+              && request.resource.data.sequence == get(roomPath(roomCode)).data.eventSequence + 1))
           && request.resource.data.sequence is int && request.resource.data.sequence > 0
           && request.resource.data.turnNumber is int && request.resource.data.turnNumber > 0
-          && request.resource.data.actionId is string
+          && request.resource.data.actionId is string && request.resource.data.actionId.size() <= 200
           && request.resource.data.kind in ['start', 'action', 'pass', 'block', 'challenge', 'discard', 'exchange', 'surrender', 'timeout']
-          && request.resource.data.actorId is string && request.resource.data.actorName is string
-          && (request.resource.data.sourceId == null || request.resource.data.sourceId is string)
-          && (request.resource.data.targetId == null || request.resource.data.targetId is string)
-          && (request.resource.data.targetName == null || request.resource.data.targetName is string)
+          && request.resource.data.actorId is string && request.resource.data.actorId.size() <= 200
+          && request.resource.data.actorName is string && request.resource.data.actorName.size() <= 200
+          && (request.resource.data.sourceId == null || (request.resource.data.sourceId is string && request.resource.data.sourceId.size() <= 200))
+          && (request.resource.data.targetId == null || (request.resource.data.targetId is string && request.resource.data.targetId.size() <= 200))
+          && (request.resource.data.targetName == null || (request.resource.data.targetName is string && request.resource.data.targetName.size() <= 200))
           && (request.resource.data.actionName == null || request.resource.data.actionName in ['Income', 'ForeignAid', 'Coup', 'Tax', 'Assassinate', 'Steal', 'Exchange'])
           && (request.resource.data.claimedRole == null || request.resource.data.claimedRole in ['Duke', 'Assassin', 'Captain', 'Ambassador', 'Contessa'])
           && (request.resource.data.challengeSucceeded == null || request.resource.data.challengeSucceeded is bool)
@@ -352,6 +460,8 @@ service cloud.firestore {
         allow get: if signedIn() && uid == request.auth.uid && roomAccess(roomCode);
         allow list: if canClean(roomCode);
         allow create: if signedIn() && uid == request.auth.uid && roomAccess(roomCode)
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
           && (idleLobby(roomCode) || cleanupHasStarted(getAfter(roomPath(roomCode)).data));
         allow update: if false;
         allow delete: if canClean(roomCode);

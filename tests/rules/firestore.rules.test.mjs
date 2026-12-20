@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
-  collection, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch,
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc, writeBatch,
 } from 'firebase/firestore';
 
 const projectId = 'demo-coup-rules';
@@ -207,7 +207,7 @@ test('stale lobby members can mark cleanup and finish deletion in a separate bat
 test('public events are member-readable, host-created, immutable and reject private payload fields', async () => {
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
-    await setDoc(doc(db, 'rooms/EVENTLOG'), { schemaVersion: 3, status: 'playing', adminId: 'host', cleanupStarted: false, roundId: 'round-1', eventSequence: 1 });
+    await setDoc(doc(db, 'rooms/EVENTLOG'), { schemaVersion: 3, status: 'playing', adminId: 'host', cleanupStarted: false, roundId: 'round-1', eventSequence: 0 });
     for (const id of ['host', 'guest']) await setDoc(doc(db, `rooms/EVENTLOG/players/${id}`), { name: id });
   });
   const host = env.authenticatedContext('host').firestore();
@@ -215,16 +215,223 @@ test('public events are member-readable, host-created, immutable and reject priv
   const outsider = env.authenticatedContext('outsider').firestore();
   const payload = { roundId: 'round-1', sequence: 1, turnNumber: 1, actionId: '', kind: 'action', actorId: 'host', actorName: 'Host', sourceId: 'host', targetId: null, targetName: null, actionName: 'Income', claimedRole: null, challengeSucceeded: null,
     outcome: 'Host receives one coin', at: serverTimestamp(), coinChanges: [{ playerId: 'host', playerName: 'Host', before: 2, after: 3 }], influenceChanges: [] };
-  await assertSucceeds(setDoc(doc(host, 'rooms/EVENTLOG/events/event-1'), payload));
-  await assertSucceeds(setDoc(doc(host, 'rooms/EVENTLOG/events/transfer'), { ...payload, actionName: 'Steal',
+  const addEvent = async (id, data) => {
+    const batch = writeBatch(host);
+    batch.update(doc(host, 'rooms/EVENTLOG'), { eventSequence: data.sequence });
+    batch.set(doc(host, `rooms/EVENTLOG/events/${id}`), data);
+    await batch.commit();
+  };
+  await assertSucceeds(addEvent('event-1', { ...payload, sequence: 1 }));
+  await assertSucceeds(addEvent('transfer', { ...payload, sequence: 2, actionName: 'Steal',
     coinChanges: [{ playerId: 'host', playerName: 'Host', before: 2, after: 4 }, { playerId: 'guest', playerName: 'Guest', before: 2, after: 0 }] }));
-  await assertSucceeds(setDoc(doc(host, 'rooms/EVENTLOG/events/reveal'), { ...payload, actionName: 'Assassinate', coinChanges: [],
+  await assertSucceeds(addEvent('reveal', { ...payload, sequence: 3, actionName: 'Assassinate', coinChanges: [],
     influenceChanges: [{ playerId: 'guest', playerName: 'Guest', before: 2, after: 1, revealed: ['Duke'] }] }));
+  await assertFails(addEvent('replayed-seq', { ...payload, sequence: 3 }));
+  await assertFails(addEvent('skipped-seq', { ...payload, sequence: 5 }));
   await assertSucceeds(getDocs(collection(guest, 'rooms/EVENTLOG/events')));
   await assertFails(getDocs(collection(outsider, 'rooms/EVENTLOG/events')));
-  await assertFails(setDoc(doc(guest, 'rooms/EVENTLOG/events/forged'), payload));
+  await assertFails(setDoc(doc(guest, 'rooms/EVENTLOG/events/forged'), { ...payload, sequence: 4 }));
   await assertFails(updateDoc(doc(host, 'rooms/EVENTLOG/events/event-1'), { outcome: 'replacement' }));
-  await assertFails(setDoc(doc(host, 'rooms/EVENTLOG/events/private'), { ...payload, cards: ['Duke'] }));
-  await assertFails(setDoc(doc(host, 'rooms/EVENTLOG/events/private-nested'), { ...payload, coinChanges: [{ playerId: 'host', playerName: 'Host', before: 2, after: 3, cards: ['Duke'] }] }));
+  await assertFails(addEvent('private', { ...payload, sequence: 4, cards: ['Duke'] }));
+  await assertFails(addEvent('private-nested', { ...payload, sequence: 4, coinChanges: [{ playerId: 'host', playerName: 'Host', before: 2, after: 3, cards: ['Duke'] }] }));
   await assertFails(setDoc(doc(guest, 'rooms/EVENTLOG/commands/expire'), { actorUid: 'guest', createdAt: serverTimestamp(), payload: { type: 'expireResponses', responseWindowId: 'round-1:1' } }));
+});
+
+test('lobby members, joiners, and hosts cannot backdate or delete lastActivityAt or corrupt cleanup writes', async () => {
+  const past = new Date(Date.now() - 31 * 60 * 1000);
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    const publicPlayer = { name: 'Player', coins: 2, isDead: false, influenceCount: 2, revealedCards: [], avatarId: 'male', isReady: false };
+    await setDoc(doc(db, 'rooms/TMELOCKA'), {
+      schemaVersion: 3, status: 'lobby', gameState: 'lobby', adminId: 'host', cleanupStarted: false,
+      lastActivityAt: new Date(), expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+    });
+    await setDoc(doc(db, 'roomInvites/TMELOCKA'), { schemaVersion: 3, status: 'lobby', playerCount: 2 });
+    await setDoc(doc(db, 'rooms/TMELOCKA/players/host'), { ...publicPlayer, name: 'Host' });
+    await setDoc(doc(db, 'rooms/TMELOCKA/players/guest'), { ...publicPlayer, name: 'Guest' });
+    await setDoc(doc(db, 'rooms/TMELOCKA/privatePlayers/host'), { cards: [], exchangeOptions: [] });
+    await setDoc(doc(db, 'rooms/TMELOCKA/privatePlayers/guest'), { cards: [], exchangeOptions: [] });
+
+    await setDoc(doc(db, 'rooms/STALEMKR'), {
+      schemaVersion: 3, status: 'lobby', gameState: 'lobby', adminId: 'host', cleanupStarted: false,
+      lastActivityAt: past,
+    });
+    await setDoc(doc(db, 'roomInvites/STALEMKR'), { schemaVersion: 3, status: 'lobby', playerCount: 1 });
+    await setDoc(doc(db, 'rooms/STALEMKR/players/guest'), { ...publicPlayer, name: 'Guest' });
+  });
+
+  const host = env.authenticatedContext('host').firestore();
+  const guest = env.authenticatedContext('guest').firestore();
+  const joiner = env.authenticatedContext('joiner').firestore();
+
+  // Backdating, deleting, or corrupting activity timestamps is blocked for every role.
+  await assertFails(updateDoc(doc(guest, 'rooms/TMELOCKA'), { lastActivityAt: past }));
+  await assertFails(updateDoc(doc(host, 'rooms/TMELOCKA'), { lastActivityAt: past }));
+  await assertFails(updateDoc(doc(guest, 'rooms/TMELOCKA'), { lastActivityAt: deleteField() }));
+  await assertFails(updateDoc(doc(guest, 'rooms/TMELOCKA'), { lastActivityAt: 'invalid' }));
+  await assertFails(updateDoc(doc(guest, 'rooms/TMELOCKA'), { expiresAt: 'invalid' }));
+  await assertFails(updateDoc(doc(guest, 'rooms/TMELOCKA'), { expiresAt: deleteField() }));
+
+  // Forging lastActivityAt inside a join batch is rejected.
+  const badJoin = writeBatch(joiner);
+  badJoin.update(doc(joiner, 'roomInvites/TMELOCKA'), { playerCount: 3 });
+  badJoin.set(doc(joiner, 'rooms/TMELOCKA/players/joiner'), {
+    name: 'Joiner', coins: 2, isDead: false, influenceCount: 2, revealedCards: [], avatarId: 'female', isReady: false,
+  });
+  badJoin.set(doc(joiner, 'rooms/TMELOCKA/privatePlayers/joiner'), { cards: [], exchangeOptions: [] });
+  badJoin.update(doc(joiner, 'rooms/TMELOCKA'), { lastActivityAt: past, expiresAt: past });
+  await assertFails(badJoin.commit());
+
+  // Instant cleanup must fail because lastActivityAt is still fresh.
+  await assertFails(updateDoc(doc(guest, 'rooms/TMELOCKA'), { cleanupStarted: true }));
+  await assertSucceeds(updateDoc(doc(guest, 'rooms/TMELOCKA'), { lastActivityAt: serverTimestamp(), expiresAt: new Date(Date.now() + 30 * 60 * 1000) }));
+
+  // Legitimate serverTimestamp join still succeeds.
+  const goodJoin = writeBatch(joiner);
+  goodJoin.update(doc(joiner, 'roomInvites/TMELOCKA'), { playerCount: 3 });
+  goodJoin.set(doc(joiner, 'rooms/TMELOCKA/players/joiner'), {
+    name: 'Joiner', coins: 2, isDead: false, influenceCount: 2, revealedCards: [], avatarId: 'female', isReady: false,
+  });
+  goodJoin.set(doc(joiner, 'rooms/TMELOCKA/privatePlayers/joiner'), { cards: [], exchangeOptions: [] });
+  goodJoin.update(doc(joiner, 'rooms/TMELOCKA'), { lastActivityAt: serverTimestamp(), expiresAt: new Date(Date.now() + 30 * 60 * 1000) });
+  await assertSucceeds(goodJoin.commit());
+
+  // Idle invite close requires cleanupStarted, unchanged schemaVersion, and no extra fields.
+  await assertFails(updateDoc(doc(guest, 'roomInvites/STALEMKR'), { status: 'closed' }));
+  const badSchemaClose = writeBatch(guest);
+  badSchemaClose.update(doc(guest, 'rooms/STALEMKR'), { cleanupStarted: true });
+  badSchemaClose.update(doc(guest, 'roomInvites/STALEMKR'), { status: 'closed', schemaVersion: 2 });
+  await assertFails(badSchemaClose.commit());
+
+  const extraFieldClose = writeBatch(guest);
+  extraFieldClose.update(doc(guest, 'rooms/STALEMKR'), { cleanupStarted: true });
+  extraFieldClose.update(doc(guest, 'roomInvites/STALEMKR'), { status: 'closed', extra: 'junk' });
+  await assertFails(extraFieldClose.commit());
+
+  // Cleanup markers accept only createdAt == request.time.
+  await assertFails(setDoc(doc(guest, 'rooms/STALEMKR/cleanupMarkers/guest'), { createdAt: past }));
+  await assertFails(setDoc(doc(guest, 'rooms/STALEMKR/cleanupMarkers/guest'), { createdAt: serverTimestamp(), extra: true }));
+  await assertSucceeds(setDoc(doc(guest, 'rooms/STALEMKR/cleanupMarkers/guest'), { createdAt: serverTimestamp() }));
+});
+
+test('lobby join/leave/kick stay coupled and command/result/private/internal/event payloads are bounded', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    const publicPlayer = { name: 'Player', coins: 2, isDead: false, influenceCount: 2, revealedCards: [], avatarId: 'male', isReady: false };
+    await setDoc(doc(db, 'rooms/COUPLEAA'), {
+      schemaVersion: 3, status: 'lobby', gameState: 'lobby', adminId: 'host', cleanupStarted: false,
+      lastActivityAt: new Date(),
+    });
+    await setDoc(doc(db, 'roomInvites/COUPLEAA'), { schemaVersion: 3, status: 'lobby', playerCount: 2 });
+    await setDoc(doc(db, 'rooms/COUPLEAA/players/host'), { ...publicPlayer, name: 'Host' });
+    await setDoc(doc(db, 'rooms/COUPLEAA/players/guest'), { ...publicPlayer, name: 'Guest' });
+    await setDoc(doc(db, 'rooms/COUPLEAA/privatePlayers/host'), { cards: [], exchangeOptions: [] });
+    await setDoc(doc(db, 'rooms/COUPLEAA/privatePlayers/guest'), { cards: [], exchangeOptions: [] });
+    await setDoc(doc(db, 'rooms/COUPLEAA/internal/state'), { deck: [] });
+
+    await setDoc(doc(db, 'rooms/SOLOLBBY'), {
+      schemaVersion: 3, status: 'lobby', gameState: 'lobby', adminId: 'host', cleanupStarted: false,
+      lastActivityAt: new Date(),
+    });
+    await setDoc(doc(db, 'roomInvites/SOLOLBBY'), { schemaVersion: 3, status: 'lobby', playerCount: 1 });
+    await setDoc(doc(db, 'rooms/SOLOLBBY/players/host'), { ...publicPlayer, name: 'Host' });
+
+    await setDoc(doc(db, 'rooms/PLAYBNDS'), {
+      schemaVersion: 3, status: 'playing', gameState: 'waiting_for_responses', adminId: 'host', cleanupStarted: false,
+      roundId: 'r1', eventSequence: 1, lastActivityAt: new Date(),
+    });
+    await setDoc(doc(db, 'roomInvites/PLAYBNDS'), { schemaVersion: 3, status: 'playing', playerCount: 3 });
+    await setDoc(doc(db, 'rooms/PLAYBNDS/players/host'), { ...publicPlayer, name: 'Host', isDead: true, influenceCount: 0 });
+    await setDoc(doc(db, 'rooms/PLAYBNDS/players/deadguest'), { ...publicPlayer, name: 'DeadGuest', isDead: true, influenceCount: 0 });
+    await setDoc(doc(db, 'rooms/PLAYBNDS/players/aliveguest'), { ...publicPlayer, name: 'AliveGuest' });
+    await setDoc(doc(db, 'rooms/PLAYBNDS/privatePlayers/aliveguest'), { cards: [], exchangeOptions: [] });
+    await setDoc(doc(db, 'rooms/PLAYBNDS/internal/state'), { deck: ['Duke'] });
+    await setDoc(doc(db, 'rooms/PLAYBNDS/commands/valid-cmd'), {
+      actorUid: 'aliveguest', payload: { type: 'action', actionName: 'Income' }, createdAt: new Date(),
+    });
+  });
+
+  const host = env.authenticatedContext('host').firestore();
+  const guest = env.authenticatedContext('guest').firestore();
+  const newcomer = env.authenticatedContext('newcomer').firestore();
+  const deadGuest = env.authenticatedContext('deadguest').firestore();
+  const aliveGuest = env.authenticatedContext('aliveguest').firestore();
+
+  // Join without privatePlayers is rejected.
+  const noPrivateJoin = writeBatch(newcomer);
+  noPrivateJoin.update(doc(newcomer, 'roomInvites/COUPLEAA'), { playerCount: 3 });
+  noPrivateJoin.set(doc(newcomer, 'rooms/COUPLEAA/players/newcomer'), {
+    name: 'New', coins: 2, isDead: false, influenceCount: 2, revealedCards: [], avatarId: 'female', isReady: false,
+  });
+  await assertFails(noPrivateJoin.commit());
+
+  // Mutating schemaVersion on invite join or desyncing invite status is rejected.
+  const badSchemaJoin = writeBatch(newcomer);
+  badSchemaJoin.update(doc(newcomer, 'roomInvites/COUPLEAA'), { playerCount: 3, schemaVersion: 2 });
+  badSchemaJoin.set(doc(newcomer, 'rooms/COUPLEAA/players/newcomer'), {
+    name: 'New', coins: 2, isDead: false, influenceCount: 2, revealedCards: [], avatarId: 'female', isReady: false,
+  });
+  badSchemaJoin.set(doc(newcomer, 'rooms/COUPLEAA/privatePlayers/newcomer'), { cards: [], exchangeOptions: [] });
+  await assertFails(badSchemaJoin.commit());
+  await assertFails(updateDoc(doc(host, 'roomInvites/COUPLEAA'), { status: 'playing' }));
+
+  // Solo host cannot underflow playerCount via kick branch; host cannot delete invite during play.
+  await assertFails(updateDoc(doc(host, 'roomInvites/SOLOLBBY'), { playerCount: 0 }));
+  await assertFails(deleteDoc(doc(host, 'roomInvites/PLAYBNDS')));
+
+  // Uncoupled player/private deletes and host self-delete without transfer are rejected.
+  await assertFails(deleteDoc(doc(guest, 'rooms/COUPLEAA/players/guest')));
+  await assertFails(deleteDoc(doc(guest, 'rooms/COUPLEAA/privatePlayers/guest')));
+  const orphanHostLeave = writeBatch(host);
+  orphanHostLeave.delete(doc(host, 'rooms/COUPLEAA/players/host'));
+  orphanHostLeave.delete(doc(host, 'rooms/COUPLEAA/privatePlayers/host'));
+  orphanHostLeave.update(doc(host, 'roomInvites/COUPLEAA'), { playerCount: 1 });
+  await assertFails(orphanHostLeave.commit());
+
+  // Coupled member leave still succeeds.
+  const cleanLeave = writeBatch(guest);
+  cleanLeave.delete(doc(guest, 'rooms/COUPLEAA/players/guest'));
+  cleanLeave.delete(doc(guest, 'rooms/COUPLEAA/privatePlayers/guest'));
+  cleanLeave.update(doc(guest, 'roomInvites/COUPLEAA'), { playerCount: 1 });
+  await assertSucceeds(cleanLeave.commit());
+
+  // Internal/private bounds and doc restriction.
+  await assertFails(setDoc(doc(host, 'rooms/PLAYBNDS/internal/junk'), { deck: [] }));
+  await assertFails(updateDoc(doc(host, 'rooms/PLAYBNDS/internal/state'), { deck: Array(16).fill('Duke') }));
+  await assertFails(updateDoc(doc(host, 'rooms/PLAYBNDS/privatePlayers/aliveguest'), { cards: Array(5).fill({}), exchangeOptions: [] }));
+  await assertFails(updateDoc(doc(host, 'rooms/PLAYBNDS/privatePlayers/aliveguest'), { cards: [], exchangeOptions: [], extra: 1 }));
+
+  // Command payload schema and dead-player guard (dead host may still expireResponses).
+  await assertFails(setDoc(doc(aliveGuest, 'rooms/PLAYBNDS/commands/junk-key'), {
+    actorUid: 'aliveguest', createdAt: serverTimestamp(), payload: { type: 'action', actionName: 'Income', junk: 'x'.repeat(100) },
+  }));
+  await assertFails(setDoc(doc(aliveGuest, 'rooms/PLAYBNDS/commands/bad-discard'), {
+    actorUid: 'aliveguest', createdAt: serverTimestamp(), payload: { type: 'discard', cardIndex: 99 },
+  }));
+  await assertFails(setDoc(doc(deadGuest, 'rooms/PLAYBNDS/commands/dead-action'), {
+    actorUid: 'deadguest', createdAt: serverTimestamp(), payload: { type: 'action', actionName: 'Income' },
+  }));
+  await assertFails(setDoc(doc(host, 'rooms/PLAYBNDS/commands/dead-host-act'), {
+    actorUid: 'host', createdAt: serverTimestamp(), payload: { type: 'action', actionName: 'Income' },
+  }));
+  await assertSucceeds(setDoc(doc(host, 'rooms/PLAYBNDS/commands/dead-host-exp'), {
+    actorUid: 'host', createdAt: serverTimestamp(), payload: { type: 'expireResponses', responseWindowId: 'r1:1' },
+  }));
+
+  // Result message size cap, missing command check, and event name size cap.
+  await assertFails(setDoc(doc(host, 'rooms/PLAYBNDS/commandResults/valid-cmd'), {
+    actorUid: 'aliveguest', ok: true, message: 'x'.repeat(501), completedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(host, 'rooms/PLAYBNDS/commandResults/no-such-cmd'), {
+    actorUid: 'aliveguest', ok: true, message: 'ok', completedAt: serverTimestamp(),
+  }));
+  const longEvent = writeBatch(host);
+  longEvent.update(doc(host, 'rooms/PLAYBNDS'), { eventSequence: 2 });
+  longEvent.set(doc(host, 'rooms/PLAYBNDS/events/too-long'), {
+    roundId: 'r1', sequence: 2, turnNumber: 1, actionId: '', kind: 'action',
+    actorId: 'aliveguest', actorName: 'a'.repeat(201), sourceId: 'aliveguest', targetId: null, targetName: null,
+    actionName: 'Income', claimedRole: null, challengeSucceeded: null, outcome: 'ok',
+    at: serverTimestamp(), coinChanges: [], influenceChanges: [],
+  });
+  await assertFails(longEvent.commit());
 });

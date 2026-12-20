@@ -6,6 +6,7 @@ import { useSession } from './components/SessionProvider';
 import LoadingScreen from './components/LoadingScreen';
 import GameOpening from './components/GameOpening';
 import { useStartupLoading } from './core/useStartupLoading';
+import { safeStorageGet } from './core/safeStorage';
 
 const RulesModal = lazy(() => import('./components/RulesModal'));
 const GameBoard = lazy(() => import('./components/GameBoard'));
@@ -27,7 +28,7 @@ function App() {
   // Restore only an unexpired local guest session; an idle guest must press login again.
   useEffect(() => {
     if (!isSessionReady) return;
-    const name = localStorage.getItem('coup_player_name');
+    const name = safeStorageGet('local', 'coup_player_name');
     if (authUser && isSessionActive && name) {
       setUser({ token: authUser.uid, name });
       setCurrentView('lobby');
@@ -39,7 +40,6 @@ function App() {
 
   // ฟังก์ชันสลับไปหน้า Lobby
   const handleLoginSuccess = useCallback((userData: User) => {
-    console.log("✅ App.tsx ได้รับข้อมูลแล้ว! กำลังสลับไปหน้า Lobby...");
     setUser(userData);
     setCurrentView('lobby');
   }, []);

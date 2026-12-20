@@ -6,6 +6,8 @@ import { auth, db } from './firebase.ts';
 import { createInitialDeck, type Card, type PrivatePlayer, type PublicPlayer, type Role, type Room } from './gameEngine.ts';
 import { finishLobbyCleanup } from './roomMaintenance.ts';
 import { RESPONSE_TIMEOUT_OPTIONS, DEFAULT_RESPONSE_TIMEOUT_SECONDS } from './responseTiming.ts';
+import { pickChars, shuffle } from './random.ts';
+import { normalizeDisplayName } from './playerName.ts';
 import type { PlayerAvatarId } from '../types';
 
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -23,7 +25,7 @@ function fail(code: string, message: string): never {
 }
 
 function normalizeName(value: string) {
-  const name = value.trim().replace(/\s+/g, ' ').slice(0, 24);
+  const name = normalizeDisplayName(value);
   if (!name) fail('invalid-argument', 'กรุณากรอกชื่อผู้เล่น');
   return name;
 }
@@ -35,9 +37,7 @@ export function normalizeRoomCode(value: string) {
 }
 
 function randomRoomCode() {
-  const random = new Uint8Array(8);
-  globalThis.crypto.getRandomValues(random);
-  return [...random].map(byte => ROOM_CODE_CHARS[Math.floor(byte * ROOM_CODE_CHARS.length / 256)]).join('');
+  return pickChars(ROOM_CODE_CHARS, 8);
 }
 
 function normalizeAvatarId(value: string): PlayerAvatarId {
@@ -228,6 +228,7 @@ export async function kickPlayer(codeInput: string, targetUid: string, uid = cur
       fail('permission-denied', 'เฉพาะเจ้าของห้องในล็อบบี้เท่านั้นที่นำผู้เล่นออกได้');
     }
     const invite = inviteSnap.data();
+    if (invite.playerCount <= 1) fail('failed-precondition', 'ไม่พบผู้เล่นที่นำออกได้');
     transaction.delete(targetRef);
     if (privateSnap.exists()) transaction.delete(targetPrivateRef);
     transaction.update(inviteRef, { playerCount: invite.playerCount - 1 });
@@ -265,6 +266,7 @@ export async function startGame(codeInput: string, uid = currentUid(), database:
     const privateRefs = ids.map(id => doc(database, `rooms/${roomCode}/privatePlayers/${id}`));
     const privateSnaps = await Promise.all(privateRefs.map(reference => transaction.get(reference)));
     if (privateSnaps.some(snapshot => !snapshot.exists())) fail('failed-precondition', 'ข้อมูลไพ่ผู้เล่นไม่ครบ กรุณาออกแล้วเข้าห้องใหม่');
+    if (!internalSnap.exists()) fail('failed-precondition', 'ไม่พบข้อมูลกองไพ่ของห้อง');
     const deck = createInitialDeck();
     ids.forEach((id, index) => {
       const player = playerSnaps[index].data() as PublicPlayer;
@@ -272,7 +274,7 @@ export async function startGame(codeInput: string, uid = currentUid(), database:
       transaction.set(playerSnaps[index].ref, { ...player, coins: 2, isDead: false, influenceCount: 2, revealedCards: [], isReady: false });
       transaction.set(privateRefs[index], { cards, exchangeOptions: [] } satisfies PrivatePlayer);
     });
-    const turnOrder = [...ids].sort(() => Math.random() - 0.5);
+    const turnOrder = shuffle(ids);
     transaction.set(internalRef, { deck }, { merge: true });
     transaction.update(roomRef, {
       status: 'playing', gameState: 'waiting_for_action', deckCount: deck.length,
@@ -290,7 +292,6 @@ export async function startGame(codeInput: string, uid = currentUid(), database:
       outcome: 'เกมเริ่มแล้ว ผู้เล่นที่ถึงตาเลือกแอคชั่นได้', at: serverTimestamp(), coinChanges: [], influenceChanges: [],
     });
     transaction.update(inviteRef, { status: 'playing' });
-    if (!internalSnap.exists()) fail('failed-precondition', 'ไม่พบข้อมูลกองไพ่ของห้อง');
   });
 }
 
@@ -315,6 +316,10 @@ export async function resetGame(codeInput: string, uid = currentUid(), database:
     const playerSnaps = await Promise.all(rosterSnap.docs.map(player => transaction.get(player.ref)));
     const privateRefs = rosterSnap.docs.map(item => doc(database, `rooms/${roomCode}/privatePlayers/${item.id}`));
     const privateSnaps = await Promise.all(privateRefs.map(reference => transaction.get(reference)));
+    if (playerSnaps.some(snapshot => !snapshot.exists())) fail('aborted', 'รายชื่อผู้เล่นกำลังเปลี่ยน กรุณาลองใหม่');
+    if (!internalSnap.exists() || privateSnaps.some(snapshot => !snapshot.exists())) {
+      fail('failed-precondition', 'ข้อมูลห้องไม่ครบ กรุณาสร้างห้องใหม่');
+    }
     const now = Date.now();
     for (let index = 0; index < rosterSnap.docs.length; index++) {
       const existingPlayer = playerSnaps[index].data() as PublicPlayer;
@@ -332,9 +337,6 @@ export async function resetGame(codeInput: string, uid = currentUid(), database:
       lastActivityAt: serverTimestamp(), expiresAt: idleExpiry(now),
     });
     transaction.update(inviteRef, { status: 'lobby' });
-    if (!internalSnap.exists() || privateSnaps.some(snapshot => !snapshot.exists())) {
-      fail('failed-precondition', 'ข้อมูลห้องไม่ครบ กรุณาสร้างห้องใหม่');
-    }
   });
 }
 

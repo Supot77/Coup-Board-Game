@@ -1,5 +1,6 @@
 import type { PlayerAvatarId } from '../types';
 import { responseDeadlineMillis } from './responseTiming.ts';
+import { shuffle } from './random.ts';
 
 export type Role = 'Duke' | 'Assassin' | 'Captain' | 'Ambassador' | 'Contessa';
 export type Card = { character: Role; isDead: boolean; id: string };
@@ -64,14 +65,6 @@ const living = (state: Aggregate, uid: string) => Boolean(state.players[uid] && 
 const aliveIds = (state: Aggregate) => Object.keys(state.players).filter(uid => living(state, uid));
 
 function reject(code: string, message: string): never { throw new GameRuleError(code, message); }
-function shuffle<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 function clearResponse(state: Aggregate) {
   state.room.pendingAction = null;
   state.room.passVotes = [];
@@ -315,7 +308,6 @@ export function applyGameCommand(state: Aggregate, actor: string, command: Comma
     loseInfluence(state, actor, command.cardIndex);
     const after = state.room.afterDiscardState;
     const payload = state.room.afterDiscardPayload as PendingAction | null;
-    const message = state.room.actionLog ?? 'เปิดเผยไพ่แล้ว';
     if (finishIfWon(state)) return state;
     if (after === 'resolve_action' && payload) {
       if (state.room.ignoreBlock) {
@@ -324,7 +316,6 @@ export function applyGameCommand(state: Aggregate, actor: string, command: Comma
         resolveAction(state, resumed);
       } else resolveAction(state, payload);
     } else endTurn(state, 'เปิดเผยไพ่แล้ว เริ่มตาของผู้เล่นคนถัดไป');
-    void message;
   } else if (command.type === 'exchange') {
     if (state.room.gameState !== 'waiting_for_exchange' || state.room.turnOrder?.[state.room.currentTurnIndex ?? 0] !== actor) reject('permission-denied', 'ตอนนี้คุณไม่ได้เลือกไพ่ Exchange');
     const options = state.privatePlayers[actor].exchangeOptions ?? [];
@@ -343,6 +334,7 @@ export function applyGameCommand(state: Aggregate, actor: string, command: Comma
     state.deck = shuffle([...state.deck, ...returned]);
     endTurn(state, `${state.players[actor].name} เลือกไพ่จาก Exchange เสร็จแล้ว`);
   } else if (command.type === 'surrender') {
+    if (state.room.gameState === 'game_over') reject('failed-precondition', 'เกมจบแล้ว');
     if (state.room.gameState === 'waiting_for_discard' || state.room.gameState === 'waiting_for_exchange') reject('failed-precondition', 'ทำรายการไพ่ที่ค้างอยู่ให้เสร็จก่อนออกจากเกม');
     if (!living(state, actor)) reject('failed-precondition', 'คุณตกรอบแล้ว');
     const cards = cardsOf(state, actor);
@@ -356,13 +348,17 @@ export function applyGameCommand(state: Aggregate, actor: string, command: Comma
     } else if (state.room.gameState === 'waiting_for_block_responses' && pending?.blockerId === actor) {
       resolveAction(state, { ...pending, blockerId: null, blockCharacter: null });
     } else {
+      let resolvedBySurrender = false;
       if (state.room.gameState === 'waiting_for_responses' || state.room.gameState === 'waiting_for_block_responses') {
         if (allResponded(state, state.room.gameState === 'waiting_for_block_responses')) {
+          resolvedBySurrender = true;
           if (state.room.gameState === 'waiting_for_block_responses') endTurn(state, 'ทุกคนยอมรับการบล็อก แอคชั่นนี้ถูกยกเลิก');
           else resolveAction(state, pending!);
         }
       }
-      state.room.actionLog = `${state.players[actor].name} ยอมแพ้`;
+      state.room.actionLog = resolvedBySurrender
+        ? `${state.players[actor].name} ยอมแพ้ · ${state.room.actionLog ?? ''}`
+        : `${state.players[actor].name} ยอมแพ้`;
     }
   }
   return state;

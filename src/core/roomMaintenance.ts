@@ -72,16 +72,17 @@ export async function finishLobbyCleanup(roomCode: string, uid?: string, databas
   if (roomSnap.data().status !== 'lobby' || !roomSnap.data().cleanupStarted) return;
   if (!playerSnap.exists() && !markerSnap.exists()) return;
 
-  await deletePages(database, `rooms/${roomCode}/players`);
   await deletePages(database, `rooms/${roomCode}/privatePlayers`);
   await deletePages(database, `rooms/${roomCode}/commands`);
   await deletePages(database, `rooms/${roomCode}/commandResults`);
   await deletePages(database, `rooms/${roomCode}/events`);
   await deletePages(database, `rooms/${roomCode}/internal`);
+  await deletePages(database, `rooms/${roomCode}/players`, actor);
   await deletePages(database, `rooms/${roomCode}/cleanupMarkers`, actor);
 
   const batch = writeBatch(database);
   batch.delete(doc(database, `roomInvites/${roomCode}`));
+  if (playerSnap.exists()) batch.delete(playerRef);
   batch.delete(markerRef);
   batch.delete(roomRef);
   await batch.commit();

@@ -3,19 +3,20 @@ import type { PublicGameEvent } from '../core/gameEvents';
 import { playGameSound, unlockGameAudio } from '../core/gameAudio';
 import PlayingCard from './PlayingCard';
 import GameIcon from './GameIcon';
+import { safeStorageGet, safeStorageSet } from '../core/safeStorage';
 
 export default function GameFeedback({ events, roundId, live, myTurn }: { events: PublicGameEvent[]; roundId?: string; live: boolean; myTurn: boolean }) {
-  const [sound, setSound] = useState(() => localStorage.getItem('coup_sound_enabled') === 'true');
+  const [sound, setSound] = useState(() => safeStorageGet('local', 'coup_sound_enabled') === 'true');
   const [volume, setVolume] = useState(() => {
-    const saved = Number(localStorage.getItem('coup_sound_volume') ?? '.35');
+    const saved = Number(safeStorageGet('local', 'coup_sound_volume') ?? '.35');
     return Number.isFinite(saved) ? Math.max(0, Math.min(1, saved)) : .35;
   });
   const [feedback, setFeedback] = useState<PublicGameEvent | null>(null);
   const seen = useRef<{ round?: string; sequence: number; ready: boolean }>({ sequence: 0, ready: false });
   const previousTurn = useRef(myTurn);
   useEffect(() => {
-    localStorage.setItem('coup_sound_enabled', String(sound));
-    localStorage.setItem('coup_sound_volume', String(volume));
+    safeStorageSet('local', 'coup_sound_enabled', String(sound));
+    safeStorageSet('local', 'coup_sound_volume', String(volume));
     if (!sound) return;
     const unlock = () => { void unlockGameAudio(); };
     document.addEventListener('pointerdown', unlock, { once: true });

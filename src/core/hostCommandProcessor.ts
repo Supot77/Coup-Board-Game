@@ -5,7 +5,7 @@ import {
 import { db } from './firebase.ts';
 import { applyGameCommand, GameRuleError, type Aggregate, type PrivatePlayer, type PublicPlayer, type Room, type Role } from './gameEngine.ts';
 import { buildPublicGameEvent } from './gameEvents.ts';
-import { responseDeadlineMillis } from './responseTiming.ts';
+import { responseDeadlineMillis, timestampMillis } from './responseTiming.ts';
 import { submitGameCommand } from './gameCommands.ts';
 
 function ruleMessage(error: unknown) {
@@ -56,12 +56,13 @@ export async function processHostCommand(
       players[snapshot.id] = playerSnaps[index].data() as PublicPlayer;
       privatePlayers[snapshot.id] = privateSnaps[index].data() as PrivatePlayer;
     });
+    const commandCreatedAt = timestampMillis(commandSnap.data().createdAt);
     const aggregate: Aggregate = {
       room,
       players,
       privatePlayers,
       deck: (internalSnap.data().deck ?? []) as Role[],
-      now: Date.now(),
+      now: commandCreatedAt ?? Date.now(),
     };
     const before = { room: { ...room }, players: structuredClone(players) };
 
@@ -106,21 +107,42 @@ export function watchHostCommands(
 ) {
   const commandsRef = collection(database, `rooms/${roomCode}/commands`);
   const commandsQuery = query(commandsRef, orderBy('createdAt', 'asc'));
-  const running = new Set<string>();
+  const queue: string[] = [];
+  const queued = new Set<string>();
+  let draining = false;
   let active = true;
   let latestRoom: Room | null = null;
   let expiringWindow: string | null = null;
+  let lastExpireAt = 0;
   let maintaining = false;
   const reportError = (error: unknown) => { if (active) onError(error); };
+  const drainQueue = async () => {
+    if (draining || !active) return;
+    draining = true;
+    try {
+      while (active && queue.length > 0) {
+        const commandId = queue.shift()!;
+        try {
+          await processHostCommand(roomCode, commandId, hostUid, database);
+        } catch (error) {
+          reportError(error);
+        } finally {
+          queued.delete(commandId);
+        }
+      }
+    } finally {
+      draining = false;
+      if (active && queue.length > 0) void drainQueue();
+    }
+  };
   const unsubscribe = onSnapshot(commandsQuery, snapshot => {
     if (!active) return;
     for (const command of snapshot.docs) {
-      if (running.has(command.id)) continue;
-      running.add(command.id);
-      void processHostCommand(roomCode, command.id, hostUid, database)
-        .catch(reportError)
-        .finally(() => running.delete(command.id));
+      if (queued.has(command.id)) continue;
+      queued.add(command.id);
+      queue.push(command.id);
     }
+    void drainQueue();
   }, reportError);
   const roomRef = doc(database, `rooms/${roomCode}`);
   const maintain = async () => {
@@ -143,11 +165,14 @@ export function watchHostCommands(
         });
       } else if (responding) {
         const deadline = responseDeadlineMillis(latestRoom);
-        if (deadline !== null && Date.now() >= deadline && expiringWindow !== latestRoom.responseWindowId) {
-          const windowId = latestRoom.responseWindowId as string;
+        const windowId = latestRoom.responseWindowId as string;
+        if (expiringWindow && expiringWindow !== windowId) { expiringWindow = null; lastExpireAt = 0; }
+        const retryDue = expiringWindow !== windowId || Date.now() - lastExpireAt >= 3000;
+        if (deadline !== null && Date.now() >= deadline && retryDue) {
           expiringWindow = windowId;
+          lastExpireAt = Date.now();
           try { await submitGameCommand(roomCode, hostUid, { type: 'expireResponses', responseWindowId: windowId }, database); }
-          catch (error) { expiringWindow = null; throw error; }
+          catch (error) { expiringWindow = null; lastExpireAt = 0; throw error; }
         }
       }
     } catch (error) { reportError(error); }
@@ -159,11 +184,22 @@ export function watchHostCommands(
     void maintain();
   }, reportError);
   const expiryTimer = setInterval(() => { void maintain(); }, 1000);
+  const onVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') void maintain();
+  };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
   const heartbeat = setInterval(() => {
     if (active && latestRoom?.status === 'playing' && latestRoom.gameState !== 'game_over'
       && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       void updateDoc(roomRef, { hostSeenAt: serverTimestamp() }).catch(reportError);
     }
   }, 20_000);
-  return () => { active = false; unsubscribe(); unsubscribeRoom(); clearInterval(expiryTimer); clearInterval(heartbeat); };
+  return () => {
+    active = false;
+    unsubscribe();
+    unsubscribeRoom();
+    clearInterval(expiryTimer);
+    clearInterval(heartbeat);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
 }

@@ -69,8 +69,6 @@ export default function CouncilTable({ players, viewerUid, ownerUid, isProcessin
     previousAllReady.current = allReady;
   }, [allReady, players.length]);
 
-  const readyCount = players.filter(player => player.isReady === true).length;
-
   return (
     <section className="council-lobby" aria-label="โต๊ะสภา">
       <div className={`council-stage council-stage-long ${readyFlash ? 'all-ready-flash' : ''}`}>
@@ -115,8 +113,7 @@ export default function CouncilTable({ players, viewerUid, ownerUid, isProcessin
 
       <div className="council-roster-mobile" aria-label="รายชื่อผู้เล่นและความพร้อม">
         <div className="roster-mobile-header">
-          <h3>ผู้เล่น</h3>
-          <span>{players.length}/6 · พร้อม {readyCount}/{players.length}</span>
+          <h3>ที่นั่ง</h3>
         </div>
         <ol>{seatLayout.map((seat, index) => {
           const player = sortedPlayers[index];
@@ -133,7 +130,6 @@ export default function CouncilTable({ players, viewerUid, ownerUid, isProcessin
       </div>
 
       <div className="council-ready-control">
-        <p>{readyCount} จาก {players.length} คนพร้อมแล้ว</p>
         {readyControl}
       </div>
     </section>

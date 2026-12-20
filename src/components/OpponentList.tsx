@@ -12,9 +12,9 @@ export default function OpponentList({ players, userToken, roomData }: {
       {[...players].sort((a, b) => (roomData.turnOrder?.indexOf(a.id) ?? 0) - (roomData.turnOrder?.indexOf(b.id) ?? 0)).map(player => {
         const isActive = roomData?.turnOrder?.[roomData?.currentTurnIndex] === player.id;
         const cards = player.cards ?? (() => {
-          const revealed = player.revealedCards ?? [];
-          const hiddenCount = player.influenceCount ?? (player.isDead ? 0 : 2);
-          const slotCount = Math.max(2, revealed.reduce((max, card) => Math.max(max, card.slot + 1), 0));
+          const revealed = (player.revealedCards ?? []).filter(card => Number.isInteger(card.slot) && card.slot >= 0 && card.slot < 4);
+          const hiddenCount = Math.max(0, Math.min(4, player.influenceCount ?? (player.isDead ? 0 : 2)));
+          const slotCount = Math.min(4, Math.max(2, revealed.reduce((max, card) => Math.max(max, card.slot + 1), 0)));
           const slots = Array.from({ length: slotCount }, () => ({ character: '', isDead: false }));
           revealed.forEach(card => { slots[card.slot] = { character: card.character, isDead: true }; });
           let remainingHidden = hiddenCount;
